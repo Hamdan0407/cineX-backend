@@ -1,0 +1,120 @@
+package com.bookmyshow.ai.assistant;
+
+import com.bookmyshow.ai.memory.AiConversation;
+import com.bookmyshow.ai.memory.AiFeedback;
+import com.bookmyshow.ai.memory.AiMessage;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/ai")
+@RequiredArgsConstructor
+public class AiAssistantController {
+
+    private final AiAssistantService assistantService;
+
+    @PostMapping("/chat")
+    public ResponseEntity<AiAssistantService.ChatResponse> chat(
+            @Valid @RequestBody ChatRequest request,
+            Authentication authentication) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(assistantService.chat(
+                userId, request.getConversationId(), request.getMessage(), request.getCity()));
+    }
+
+    @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamChat(
+            @Valid @RequestBody ChatRequest request,
+            Authentication authentication) {
+        Long userId = extractUserId(authentication);
+        SseEmitter emitter = new SseEmitter(30_000L);
+        AiAssistantService.ChatResponse response = assistantService.chat(
+                userId, request.getConversationId(), request.getMessage(), request.getCity());
+        try {
+            emitter.send(SseEmitter.event()
+                    .name("message")
+                    .data(response));
+            emitter.complete();
+        } catch (IOException ex) {
+            emitter.completeWithError(ex);
+        }
+        return emitter;
+    }
+
+    @GetMapping("/conversations")
+    public ResponseEntity<List<AiConversation>> listConversations(Authentication authentication) {
+        return ResponseEntity.ok(assistantService.listConversations(extractUserId(authentication)));
+    }
+
+    @GetMapping("/conversations/{id}")
+    public ResponseEntity<List<AiMessage>> getConversation(@PathVariable UUID id) {
+        return ResponseEntity.ok(assistantService.getConversationMessages(id));
+    }
+
+    @DeleteMapping("/conversations/{id}")
+    public ResponseEntity<Void> deleteConversation(@PathVariable UUID id) {
+        assistantService.deleteConversation(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/feedback")
+    public ResponseEntity<Map<String, Object>> submitFeedback(@Valid @RequestBody FeedbackRequest request) {
+        AiFeedback saved = assistantService.recordFeedback(
+                request.getConversationId(),
+                request.getMessageId(),
+                request.getRating(),
+                request.getComment());
+        return ResponseEntity.ok(Map.of("id", saved.getId(), "status", "RECORDED"));
+    }
+
+    private Long extractUserId(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(authentication.getName());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    @Data
+    public static class ChatRequest {
+        private UUID conversationId;
+        @NotBlank
+        private String message;
+        private String city;
+    }
+
+    @Data
+    public static class FeedbackRequest {
+        @NotNull
+        private UUID conversationId;
+        private Long messageId;
+        @Min(1)
+        @Max(5)
+        private int rating;
+        private String comment;
+    }
+}
