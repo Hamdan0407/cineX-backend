@@ -37,7 +37,6 @@ public class BookingAssistantTools {
                 .toList();
 
         return movieRepository.findAll().stream()
-                .filter(m -> Boolean.TRUE.equals(m.getCatalogActive()))
                 .filter(m -> {
                     String title = m.getTitle() != null ? m.getTitle().toLowerCase(Locale.ROOT) : "";
                     String genre = m.getGenre() != null ? m.getGenre().toLowerCase(Locale.ROOT) : "";
