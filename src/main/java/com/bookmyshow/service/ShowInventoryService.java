@@ -66,6 +66,10 @@ public class ShowInventoryService {
         if (movie == null || movie.getTmdbId() == null || city == null || city.isBlank()) {
             return;
         }
+        // Fast path: if upcoming shows already exist for this movie in this city, skip provisioning
+        if (!showRepository.findByTmdbIdAndCity(movie.getTmdbId(), city, LocalDate.now(), null).isEmpty()) {
+            return;
+        }
         List<Screen> screens = screenRepository.findAll().stream()
                 .filter(screen -> screen.getTheatre() != null
                         && city.equalsIgnoreCase(screen.getTheatre().getCity()))
@@ -77,9 +81,33 @@ public class ShowInventoryService {
 
         int startIndex = Math.floorMod(movie.getTmdbId().hashCode(), screens.size());
         int theatresToCover = Math.min(3, screens.size());
+        List<Show> showsToCreate = new java.util.ArrayList<>();
+        LocalDate today = LocalDate.now();
         for (int offset = 0; offset < theatresToCover; offset++) {
             Screen screen = screens.get((startIndex + offset) % screens.size());
-            ensureShowsForMovieOnScreen(movie, screen, city);
+            int seatCount = screen.getTotalSeats() != null && screen.getTotalSeats() > 0
+                    ? screen.getTotalSeats() : 96;
+            for (int dayOffset = 0; dayOffset < 7; dayOffset++) {
+                LocalDate showDate = today.plusDays(dayOffset);
+                for (int timeIndex = 0; timeIndex < SHOW_TIMES.size(); timeIndex++) {
+                    LocalTime showTime = SHOW_TIMES.get(timeIndex);
+                    String language = SCREENING_LANGUAGES.get(
+                            (Math.floorMod(movie.getTmdbId().intValue(), SCREENING_LANGUAGES.size())
+                                    + timeIndex + dayOffset) % SCREENING_LANGUAGES.size());
+                    Show show = new Show();
+                    show.setMovie(movie);
+                    show.setScreen(screen);
+                    show.setShowDate(showDate);
+                    show.setShowTime(showTime);
+                    show.setPrice(250.0 + (timeIndex * 50.0));
+                    show.setScreeningLanguage(language);
+                    show.setAvailableSeats(seatCount);
+                    showsToCreate.add(show);
+                }
+            }
+        }
+        if (!showsToCreate.isEmpty()) {
+            showRepository.saveAll(showsToCreate);
         }
     }
 

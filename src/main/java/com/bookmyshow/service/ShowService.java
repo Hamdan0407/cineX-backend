@@ -122,7 +122,7 @@ public class ShowService {
     @Cacheable(value = "shows", key = "'all'")
     public List<ShowResponse> getAllShows() {
         log.info("Cache Miss: Fetching all shows from MySQL database");
-        return showRepository.findAll().stream().map(this::toResponse).collect(Collectors.toList());
+        return toResponses(showRepository.findAll());
     }
 
     @Cacheable(value = "shows", key = "'movie_' + #movieId")
@@ -148,7 +148,7 @@ public class ShowService {
                         .collect(Collectors.toList());
             }
         }
-        return shows.stream().map(this::toResponse).collect(Collectors.toList());
+        return toResponses(shows);
     }
 
     public List<ShowResponse> getShowsByTmdbId(Long tmdbId, String city, String language) {
@@ -163,8 +163,7 @@ public class ShowService {
             showInventoryService.ensureShowsForTmdbMovieInCity(movie, resolvedCity);
         }
 
-        return showRepository.findByTmdbIdAndCity(tmdbId, resolvedCity, LocalDate.now(), blankToNull(language))
-                .stream().map(this::toResponse).collect(Collectors.toList());
+        return toResponses(showRepository.findByTmdbIdAndCity(tmdbId, resolvedCity, LocalDate.now(), blankToNull(language)));
     }
 
     public CityShowAvailabilityResponse getCityAvailability(String city, String language) {
@@ -316,6 +315,27 @@ public class ShowService {
                 .thenComparing(dto -> dto.getColumnIndex() == null ? Integer.MAX_VALUE : dto.getColumnIndex())
                 .thenComparing(ShowSeatDto::getSeatNumber, Comparator.nullsLast(String::compareTo)))
         .collect(Collectors.toList());
+    }
+
+    private List<ShowResponse> toResponses(List<Show> shows) {
+        if (shows == null || shows.isEmpty()) {
+            return List.of();
+        }
+        List<Long> showIds = shows.stream().map(Show::getId).collect(Collectors.toList());
+        java.util.Map<Long, Long> bookedByShowId = new java.util.HashMap<>();
+        List<Object[]> counts = bookingSeatRepository.countBookedSeatsByShowIds(showIds);
+        if (counts != null) {
+            for (Object[] row : counts) {
+                if (row != null && row.length >= 2 && row[0] != null && row[1] != null) {
+                    bookedByShowId.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+                }
+            }
+        }
+        return shows.stream().map(show -> {
+            int total = show.getScreen().getTotalSeats() != null ? show.getScreen().getTotalSeats() : 100;
+            long booked = bookedByShowId.getOrDefault(show.getId(), 0L);
+            return ShowMapper.toResponse(show, (int) (total - booked));
+        }).collect(Collectors.toList());
     }
 
     private ShowResponse toResponse(Show show) {
