@@ -1,0 +1,12 @@
+server:
+  port: ${BOOKING_PORT:8084}
+
+spring:
+  application:
+    name: cinex-booking-service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

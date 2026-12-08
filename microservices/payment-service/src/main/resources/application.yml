@@ -1,0 +1,12 @@
+server:
+  port: ${PAYMENT_PORT:8085}
+
+spring:
+  application:
+    name: cinex-payment-service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,12 @@
+server:
+  port: ${CATALOG_PORT:8083}
+
+spring:
+  application:
+    name: cinex-catalog-service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,54 @@
+server:
+  port: ${GATEWAY_PORT:8090}
+
+spring:
+  application:
+    name: cinex-api-gateway
+  cloud:
+    gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:5173"
+              - "https://www.cinextickets.in"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+      routes:
+        - id: booking-service
+          uri: ${BOOKING_URI:http://localhost:8084}
+          predicates:
+            - Path=/api/v2/bookings/**
+        - id: payment-service
+          uri: ${PAYMENT_URI:http://localhost:8085}
+          predicates:
+            - Path=/api/v2/payments/**
+        - id: catalog-service
+          uri: ${CATALOG_URI:http://localhost:8083}
+          predicates:
+            - Path=/api/catalog/**
+        - id: notification-service
+          uri: ${NOTIFICATION_URI:http://localhost:8082}
+          predicates:
+            - Path=/api/notifications/**
+        - id: monolith-api
+          uri: ${MONOLITH_URI:http://localhost:8080}
+          predicates:
+            - Path=/api/**,/actuator/**
+        - id: monolith-ws
+          uri: ${MONOLITH_WS_URI:ws://localhost:8080}
+          predicates:
+            - Path=/ws/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway

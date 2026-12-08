@@ -1,0 +1,12 @@
+server:
+  port: ${NOTIFICATION_PORT:8082}
+
+spring:
+  application:
+    name: cinex-notification-service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
