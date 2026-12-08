@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.cache.annotation.Cacheable;
@@ -99,6 +100,43 @@ public class TmdbController {
         envelope.set("results", results);
         envelope.put("total_results", similar.size());
         return serializeJsonNode(envelope);
+    }
+
+    @GetMapping(value = "/movie/{tmdbId}/videos", produces = MediaType.APPLICATION_JSON_VALUE)
+    public Map<String, Object> getMovieVideos(@PathVariable long tmdbId) {
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(tmdbProperties.getBaseUrl() + "/movie/" + tmdbId + "/videos")
+                    .queryParam("api_key", tmdbProperties.getApiKey())
+                    .toUriString();
+            String body = restClient.get().uri(url).retrieve().body(String.class);
+            JsonNode results = objectMapper.readTree(body).path("results");
+            JsonNode best = null;
+            for (JsonNode node : results) {
+                if (!"YouTube".equalsIgnoreCase(node.path("site").asText())) continue;
+                String type = node.path("type").asText("");
+                boolean official = node.path("official").asBoolean(false);
+                if ("Trailer".equalsIgnoreCase(type) && official) {
+                    best = node;
+                    break;
+                }
+                if (best == null && ("Trailer".equalsIgnoreCase(type) || "Teaser".equalsIgnoreCase(type))) {
+                    best = node;
+                }
+            }
+            if (best == null || best.path("key").asText("").isBlank()) {
+                return Map.of("tmdbId", tmdbId, "videoKey", "", "type", "", "embedUrl", "");
+            }
+            String key = best.path("key").asText();
+            return Map.of(
+                    "tmdbId", tmdbId,
+                    "videoKey", key,
+                    "type", best.path("type").asText("Trailer"),
+                    "embedUrl", "https://www.youtube-nocookie.com/embed/" + key + "?autoplay=1&rel=0"
+            );
+        } catch (Exception e) {
+            log.warn("Failed to fetch TMDB videos for tmdbId={}: {}", tmdbId, e.getMessage());
+            return Map.of("tmdbId", tmdbId, "videoKey", "", "type", "", "embedUrl", "");
+        }
     }
 
     @Cacheable(value = "tmdbTrending", key = "'all'")
