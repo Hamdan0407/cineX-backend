@@ -22,7 +22,7 @@ USER cinexuser:cinexgroup
 COPY --from=build /app/target/bookmyshow-*.jar app.jar
 
 # Expose backend port
-EXPOSE 8080
+EXPOSE 8081
 
 # Run with container memory optimizations
 ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]

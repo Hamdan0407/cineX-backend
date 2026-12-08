@@ -34,9 +34,11 @@ public class BookingController {
         @ApiResponse(responseCode = "400", description = "Seats already booked or invalid request")
     })
     @PostMapping
-    public ResponseEntity<BookingResponse> createBooking(@Valid @RequestBody BookingRequest request) {
+    public ResponseEntity<BookingResponse> createBooking(
+            @Valid @RequestBody BookingRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         String authenticatedClerkUserId = adminAuthService.getAuthenticatedClerkUserId();
-        BookingResponse response = bookingService.createBooking(request, authenticatedClerkUserId);
+        BookingResponse response = bookingService.createBooking(request, authenticatedClerkUserId, idempotencyKey);
         return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 

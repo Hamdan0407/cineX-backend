@@ -35,6 +35,12 @@ public class Booking {
     @Column(name = "ticket_token", unique = true)
     private String ticketToken;   // Secure UUID token for digital ticket verification
 
+    @Column(name = "idempotency_key", unique = true, length = 128)
+    private String idempotencyKey;
+
+    @Version
+    private Long version;
+
     @Column(name = "user_email")
     private String userEmail;     // Customer email for HTML ticket delivery
 

@@ -64,6 +64,26 @@ public class BookingService {
     @Transactional
     @CacheEvict(value = "shows", allEntries = true)
     public BookingResponse createBooking(BookingRequest request, String authenticatedClerkUserId) {
+        return createBooking(request, authenticatedClerkUserId, null);
+    }
+
+    @Transactional
+    @CacheEvict(value = "shows", allEntries = true)
+    public BookingResponse createBooking(BookingRequest request, String authenticatedClerkUserId, String idempotencyKey) {
+        String normalizedIdempotencyKey = (idempotencyKey != null && !idempotencyKey.isBlank())
+                ? idempotencyKey.trim()
+                : null;
+        if (normalizedIdempotencyKey != null) {
+            var existing = bookingRepository.findByIdempotencyKey(normalizedIdempotencyKey);
+            if (existing.isPresent()) {
+                Booking existingBooking = existing.get();
+                List<Seat> existingSeats = bookingSeatRepository.findByBookingId(existingBooking.getId())
+                        .stream()
+                        .map(BookingSeat::getSeat)
+                        .collect(Collectors.toList());
+                return mapToDto(existingBooking, existingSeats);
+            }
+        }
         if (request.getShowId() == null) {
             throw new ValidationException("showId is required");
         }
@@ -149,6 +169,7 @@ public class BookingService {
         booking.setStatus("PENDING");
         booking.setBookingStatus("PENDING_PAYMENT");
         booking.setPaymentStatus("PENDING");
+        booking.setIdempotencyKey(normalizedIdempotencyKey);
         booking.setBookingTime(LocalDateTime.now());
         booking = bookingRepository.save(booking);
 
