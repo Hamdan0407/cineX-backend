@@ -9,6 +9,7 @@ import com.bookmyshow.ai.memory.AiMessageRepository;
 import com.bookmyshow.ai.rag.KnowledgeBaseService;
 import com.bookmyshow.ai.tools.BookingAssistantTools;
 import com.bookmyshow.dto.ShowResponse;
+import com.bookmyshow.dto.BookableMovieResponse;
 import com.bookmyshow.entity.Movie;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -93,6 +94,24 @@ public class AiAssistantService {
         String policyContext = knowledgeBaseService.retrieveRelevantContext(query);
         if (!policyContext.isEmpty()) {
             return policyContext;
+        }
+
+        String lower = query == null ? "" : query.toLowerCase();
+        if (lower.contains("recommend") || lower.contains("watch") || lower.contains("tonight")
+                || lower.contains("playing") || lower.contains("showing")) {
+            if (city == null || city.isBlank()) {
+                return "Choose a city first and I’ll recommend movies with live CineX shows near you.";
+            }
+            List<BookableMovieResponse> movies = assistantTools.getMoviesShowingInCity(city);
+            if (movies.isEmpty()) {
+                return String.format("I couldn’t find any live CineX shows in %s today. Try another city or check again later.", city);
+            }
+            String recommendations = movies.stream()
+                    .map(BookableMovieResponse::getTitle)
+                    .filter(title -> title != null && !title.isBlank())
+                    .limit(3)
+                    .collect(java.util.stream.Collectors.joining(", "));
+            return String.format("In %s tonight, you can watch %s. Tell me a title if you want showtimes and seat availability.", city, recommendations);
         }
 
         List<Movie> matches = assistantTools.searchMovies(query);

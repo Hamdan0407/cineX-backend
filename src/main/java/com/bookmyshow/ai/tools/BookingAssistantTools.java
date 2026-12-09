@@ -1,6 +1,7 @@
 package com.bookmyshow.ai.tools;
 
 import com.bookmyshow.dto.ShowResponse;
+import com.bookmyshow.dto.BookableMovieResponse;
 import com.bookmyshow.entity.Movie;
 import com.bookmyshow.repository.MovieRepository;
 import com.bookmyshow.service.ShowService;
@@ -64,5 +65,10 @@ public class BookingAssistantTools {
         return showService.getShowsByTmdbId(tmdbId, city, null).stream()
                 .limit(6)
                 .toList();
+    }
+
+    public List<BookableMovieResponse> getMoviesShowingInCity(String city) {
+        if (city == null || city.isBlank()) return List.of();
+        return showService.getBookableMovies(city, null).stream().limit(5).toList();
     }
 }
