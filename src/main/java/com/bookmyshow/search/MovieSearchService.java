@@ -1,0 +1,136 @@
+package com.bookmyshow.search;
+
+import com.bookmyshow.dto.MovieResponse;
+import com.bookmyshow.entity.Movie;
+import com.bookmyshow.repository.MovieRepository;
+import com.bookmyshow.service.MovieService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.http.HttpEntity;
+import org.apache.http.util.EntityUtils;
+import org.opensearch.client.Request;
+import org.opensearch.client.Response;
+import org.opensearch.client.RestClient;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class MovieSearchService {
+    private final RestClient client;
+    private final OpenSearchProperties properties;
+    private final MovieRepository movieRepository;
+    private final MovieService movieService;
+    private final ObjectMapper objectMapper;
+
+    public List<MovieResponse> search(String query, String genre, String language, int page, int size) {
+        if (!properties.isEnabled() || query == null || query.isBlank()) {
+            return fallback(query, genre, language, page, size);
+        }
+        try {
+            String body = objectMapper.writeValueAsString(Map.of("from", page * size, "size", size,
+                    "query", Map.of("bool", Map.of("must", Map.of("multi_match", Map.of(
+                            "query", query, "fields", List.of("title^5", "title.autocomplete^3", "description", "genre", "language", "cast"), "fuzziness", "AUTO")),
+                            "filter", filters(genre, language))),
+                    "highlight", Map.of("fields", Map.of("title", Map.of(), "description", Map.of()))));
+            Request request = new Request("POST", "/" + properties.getIndexAlias() + "/_search");
+            request.setJsonEntity(body);
+            Response response = client.performRequest(request);
+            JsonNode hits = objectMapper.readTree(EntityUtils.toString(response.getEntity())).path("hits").path("hits");
+            List<MovieResponse> results = new ArrayList<>();
+            for (JsonNode hit : hits) {
+                long id = hit.path("_source").path("id").asLong(hit.path("_id").asLong());
+                movieRepository.findById(id).map(movieService::toSearchResponse).ifPresent(results::add);
+            }
+            return results;
+        } catch (Exception ex) {
+            log.warn("OpenSearch unavailable; using PostgreSQL fallback: {}", ex.getMessage());
+            return fallback(query, genre, language, page, size);
+        }
+    }
+
+    public List<String> autocomplete(String query) {
+        return fallback(query, null, null, 0, 8).stream().map(MovieResponse::getTitle).toList();
+    }
+
+    public List<MovieResponse> trending(int limit) {
+        return movieRepository.findByCatalogActiveTrue().stream()
+                .sorted(Comparator.comparing(Movie::getTitle, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                .limit(Math.max(1, Math.min(limit, 50))).map(movieService::toSearchResponse).toList();
+    }
+
+    public void index(Movie movie) {
+        if (!properties.isEnabled() || movie.getId() == null) return;
+        try {
+            String body = objectMapper.writeValueAsString(Map.of(
+                    "id", movie.getId(), "title", value(movie.getTitle()), "description", value(movie.getDescription()),
+                    "genre", value(movie.getGenre()), "language", value(movie.getLanguage()), "cast", value(movie.getCast()),
+                    "releaseDate", movie.getReleaseDate(), "posterUrl", value(movie.getPosterPath()),
+                    "status", value(movie.getStatus()), "catalogActive", Boolean.TRUE.equals(movie.getCatalogActive())));
+            Request request = new Request("PUT", "/" + properties.getIndexAlias() + "/_doc/" + movie.getId());
+            request.setJsonEntity(body);
+            client.performRequest(request);
+        } catch (Exception ex) {
+            log.warn("Movie {} was not indexed; PostgreSQL remains source of truth: {}", movie.getId(), ex.getMessage());
+        }
+    }
+
+    public Map<String, Object> status() {
+        return Map.of("enabled", properties.isEnabled(), "alias", properties.getIndexAlias(), "fallback", true);
+    }
+
+    public int reindexAll() {
+        if (!properties.isEnabled()) return 0;
+        ensureIndex();
+        int count = 0;
+        for (Movie movie : movieRepository.findByCatalogActiveTrue()) {
+            index(movie);
+            count++;
+        }
+        return count;
+    }
+
+    private void ensureIndex() {
+        try {
+            String versioned = properties.getIndexPrefix() + "1";
+            Request create = new Request("PUT", "/" + versioned);
+            create.setJsonEntity("{\"settings\":{\"number_of_shards\":1,\"number_of_replicas\":0},\"mappings\":{\"properties\":{\"title\":{\"type\":\"text\",\"fields\":{\"keyword\":{\"type\":\"keyword\"}}},\"description\":{\"type\":\"text\"},\"genre\":{\"type\":\"text\"},\"language\":{\"type\":\"keyword\"},\"cast\":{\"type\":\"text\"},\"releaseDate\":{\"type\":\"date\"},\"catalogActive\":{\"type\":\"boolean\"}}}}");
+            client.performRequest(create);
+            Request alias = new Request("POST", "/_aliases");
+            alias.setJsonEntity("{\"actions\":[{\"add\":{\"index\":\"" + versioned + "\",\"alias\":\"" + properties.getIndexAlias() + "\"}}]}");
+            client.performRequest(alias);
+        } catch (Exception ex) {
+            log.debug("OpenSearch index already exists or alias is configured: {}", ex.getMessage());
+        }
+    }
+
+    private List<MovieResponse> fallback(String query, String genre, String language, int page, int size) {
+        String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        return movieRepository.findByCatalogActiveTrue().stream()
+                .filter(movie -> q.isBlank() || contains(movie.getTitle(), q) || contains(movie.getDescription(), q)
+                        || contains(movie.getGenre(), q) || contains(movie.getLanguage(), q) || contains(movie.getCast(), q))
+                .filter(movie -> genre == null || genre.isBlank() || contains(movie.getGenre(), genre.toLowerCase(Locale.ROOT)))
+                .filter(movie -> language == null || language.isBlank() || contains(movie.getLanguage(), language.toLowerCase(Locale.ROOT)))
+                .skip((long) Math.max(page, 0) * Math.max(size, 1)).limit(Math.max(1, Math.min(size, 50)))
+                .map(movieService::toSearchResponse).toList();
+    }
+
+    private List<Map<String, Object>> filters(String genre, String language) {
+        List<Map<String, Object>> filters = new ArrayList<>();
+        if (genre != null && !genre.isBlank()) filters.add(Map.of("match", Map.of("genre", genre)));
+        if (language != null && !language.isBlank()) filters.add(Map.of("match", Map.of("language", language)));
+        return filters;
+    }
+
+    private boolean contains(String value, String query) { return value != null && value.toLowerCase(Locale.ROOT).contains(query); }
+    private String value(String value) { return value == null ? "" : value; }
+}

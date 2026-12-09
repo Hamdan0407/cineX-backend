@@ -115,6 +115,10 @@ public class MovieService {
                 .map(this::toEnrichedResponse);
     }
 
+    public MovieResponse toSearchResponse(Movie movie) {
+        return toEnrichedResponse(movie);
+    }
+
     private MovieResponse toEnrichedResponse(Movie movie) {
         MovieResponse response = MovieMapper.toResponse(movie);
         movieTrailerService.enrichMovieResponse(response, movie);
