@@ -19,22 +19,28 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 import com.bookmyshow.exception.ResourceNotFoundException;
+import com.bookmyshow.search.SearchOutboxService;
+import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
 public class MovieService {
     private final MovieRepository movieRepository;
     private final MovieTrailerService movieTrailerService;
+    private final SearchOutboxService searchOutboxService;
 
-    public MovieService(MovieRepository movieRepository, MovieTrailerService movieTrailerService) {
+    public MovieService(MovieRepository movieRepository, MovieTrailerService movieTrailerService, SearchOutboxService searchOutboxService) {
         this.movieRepository = movieRepository;
         this.movieTrailerService = movieTrailerService;
+        this.searchOutboxService = searchOutboxService;
     }
 
+    @Transactional
     @CacheEvict(value = "movies", allEntries = true)
     public MovieResponse addMovie(MovieRequest request) {
         log.info("Adding new movie: {}", request.getTitle());
         Movie saved = movieRepository.save(MovieMapper.toNewEntity(request));
+        searchOutboxService.recordUpsert(saved);
         return toEnrichedResponse(saved);
     }
 
@@ -48,12 +54,15 @@ public class MovieService {
         @CacheEvict(value = "movies", allEntries = true),
         @CacheEvict(value = "movieDetails", key = "#id")
     })
+    @Transactional
     public MovieResponse updateMovie(Long id, MovieRequest request) {
         log.info("Updating movie id: {}", id);
         Movie movie = movieRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Movie not found"));
         MovieMapper.applyUpdate(movie, request);
-        return toEnrichedResponse(movieRepository.save(movie));
+        Movie saved = movieRepository.save(movie);
+        searchOutboxService.recordUpsert(saved);
+        return toEnrichedResponse(saved);
     }
 
     @Deprecated
@@ -69,12 +78,14 @@ public class MovieService {
         @CacheEvict(value = "movies", allEntries = true),
         @CacheEvict(value = "movieDetails", key = "#id")
     })
+    @Transactional
     public void deleteMovie(Long id) {
         log.info("Deleting movie id: {}", id);
         if (!movieRepository.existsById(id)) {
             throw new ResourceNotFoundException("Movie not found");
         }
         movieRepository.deleteById(id);
+        searchOutboxService.recordDelete(id);
     }
 
     @Cacheable(value = "movies", key = "'all'")

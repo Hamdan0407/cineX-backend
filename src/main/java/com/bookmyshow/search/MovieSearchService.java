@@ -21,6 +21,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.HashMap;
+import java.time.Instant;
 
 @Slf4j
 @Service
@@ -71,16 +73,21 @@ public class MovieSearchService {
     public void index(Movie movie) {
         if (!properties.isEnabled() || movie.getId() == null) return;
         try {
-            String body = objectMapper.writeValueAsString(Map.of(
-                    "id", movie.getId(), "title", value(movie.getTitle()), "description", value(movie.getDescription()),
-                    "genre", value(movie.getGenre()), "language", value(movie.getLanguage()), "cast", value(movie.getCast()),
-                    "releaseDate", movie.getReleaseDate(), "posterUrl", value(movie.getPosterPath()),
-                    "status", value(movie.getStatus()), "catalogActive", Boolean.TRUE.equals(movie.getCatalogActive())));
+            String body = objectMapper.writeValueAsString(document(movie));
             Request request = new Request("PUT", "/" + properties.getIndexAlias() + "/_doc/" + movie.getId());
             request.setJsonEntity(body);
             client.performRequest(request);
         } catch (Exception ex) {
             log.warn("Movie {} was not indexed; PostgreSQL remains source of truth: {}", movie.getId(), ex.getMessage());
+        }
+    }
+
+    public void deleteIndex(Long movieId) {
+        if (!properties.isEnabled() || movieId == null) return;
+        try {
+            client.performRequest(new Request("DELETE", "/" + properties.getIndexAlias() + "/_doc/" + movieId));
+        } catch (Exception ex) {
+            log.debug("Movie {} was not present in the search index: {}", movieId, ex.getMessage());
         }
     }
 
@@ -90,27 +97,57 @@ public class MovieSearchService {
 
     public int reindexAll() {
         if (!properties.isEnabled()) return 0;
-        ensureIndex();
+        String versioned = properties.getIndexPrefix() + Instant.now().toEpochMilli();
+        ensureIndex(versioned);
         int count = 0;
         for (Movie movie : movieRepository.findByCatalogActiveTrue()) {
-            index(movie);
+            indexInto(versioned, movie);
             count++;
         }
+        switchAlias(versioned);
         return count;
     }
 
-    private void ensureIndex() {
+    private void ensureIndex(String versioned) {
         try {
-            String versioned = properties.getIndexPrefix() + "1";
             Request create = new Request("PUT", "/" + versioned);
             create.setJsonEntity("{\"settings\":{\"number_of_shards\":1,\"number_of_replicas\":0},\"mappings\":{\"properties\":{\"title\":{\"type\":\"text\",\"fields\":{\"keyword\":{\"type\":\"keyword\"}}},\"description\":{\"type\":\"text\"},\"genre\":{\"type\":\"text\"},\"language\":{\"type\":\"keyword\"},\"cast\":{\"type\":\"text\"},\"releaseDate\":{\"type\":\"date\"},\"catalogActive\":{\"type\":\"boolean\"}}}}");
             client.performRequest(create);
+        } catch (Exception ex) {
+            log.debug("OpenSearch index {} already exists: {}", versioned, ex.getMessage());
+        }
+    }
+
+    private void switchAlias(String versioned) {
+        try {
             Request alias = new Request("POST", "/_aliases");
-            alias.setJsonEntity("{\"actions\":[{\"add\":{\"index\":\"" + versioned + "\",\"alias\":\"" + properties.getIndexAlias() + "\"}}]}");
+            alias.setJsonEntity("{\"actions\":[{\"remove\":{\"index\":\"*\",\"alias\":\"" + properties.getIndexAlias() + "\"}},{\"add\":{\"index\":\"" + versioned + "\",\"alias\":\"" + properties.getIndexAlias() + "\"}}]}");
             client.performRequest(alias);
         } catch (Exception ex) {
-            log.debug("OpenSearch index already exists or alias is configured: {}", ex.getMessage());
+            log.warn("Could not switch OpenSearch alias {}: {}", properties.getIndexAlias(), ex.getMessage());
         }
+    }
+
+    private void indexInto(String index, Movie movie) {
+        if (movie.getId() == null) return;
+        try {
+            String body = objectMapper.writeValueAsString(document(movie));
+            Request request = new Request("PUT", "/" + index + "/_doc/" + movie.getId());
+            request.setJsonEntity(body);
+            client.performRequest(request);
+        } catch (Exception ex) {
+            log.warn("Movie {} was not indexed into {}: {}", movie.getId(), index, ex.getMessage());
+        }
+    }
+
+    private Map<String, Object> document(Movie movie) {
+        Map<String, Object> doc = new HashMap<>();
+        doc.put("id", movie.getId()); doc.put("title", value(movie.getTitle()));
+        doc.put("description", value(movie.getDescription())); doc.put("genre", value(movie.getGenre()));
+        doc.put("language", value(movie.getLanguage())); doc.put("cast", value(movie.getCast()));
+        doc.put("releaseDate", movie.getReleaseDate()); doc.put("posterUrl", value(movie.getPosterPath()));
+        doc.put("status", value(movie.getStatus())); doc.put("catalogActive", Boolean.TRUE.equals(movie.getCatalogActive()));
+        return doc;
     }
 
     private List<MovieResponse> fallback(String query, String genre, String language, int page, int size) {

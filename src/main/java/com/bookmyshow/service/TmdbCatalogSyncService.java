@@ -7,6 +7,7 @@ import com.bookmyshow.config.TmdbProperties;
 import com.bookmyshow.entity.Movie;
 
 import com.bookmyshow.repository.MovieRepository;
+import com.bookmyshow.search.SearchOutboxService;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -64,6 +65,7 @@ public class TmdbCatalogSyncService {
     private final MovieRepository movieRepository;
     private final TmdbNowPlayingService tmdbNowPlayingService;
     private final TmdbMovieDetailsService tmdbMovieDetailsService;
+    private final SearchOutboxService searchOutboxService;
 
 
 
@@ -98,6 +100,7 @@ public class TmdbCatalogSyncService {
             movie.setCatalogActive(true);
 
             Movie saved = movieRepository.save(movie);
+            searchOutboxService.recordUpsert(saved);
 
             activeByTmdbId.put(snapshot.tmdbId(), saved);
 
@@ -120,6 +123,7 @@ public class TmdbCatalogSyncService {
                 movie.setCatalogActive(false);
 
                 movieRepository.save(movie);
+                searchOutboxService.recordUpsert(movie);
 
                 log.info("Deactivated legacy seeded movie without tmdbId: {}", movie.getTitle());
 
@@ -130,6 +134,7 @@ public class TmdbCatalogSyncService {
                 movie.setCatalogActive(false);
 
                 movieRepository.save(movie);
+                searchOutboxService.recordUpsert(movie);
 
                 log.info("Deactivated catalogue movie no longer in TMDB now playing: {} (tmdbId={})",
 
@@ -189,7 +194,9 @@ public class TmdbCatalogSyncService {
         Movie movie = movieRepository.findByTmdbId(snapshot.tmdbId()).orElseGet(Movie::new);
         applySnapshot(movie, snapshot);
         movie.setCatalogActive(active);
-        return movieRepository.save(movie);
+        Movie saved = movieRepository.save(movie);
+        searchOutboxService.recordUpsert(saved);
+        return saved;
     }
 
     private void applySnapshot(Movie movie, TmdbMovieSnapshot snapshot) {
