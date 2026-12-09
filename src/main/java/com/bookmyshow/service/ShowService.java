@@ -225,8 +225,12 @@ public class ShowService {
      * introducing mock movies or showtimes.
      */
     private void ensureCurrentCityInventory(String city) {
+        if (!showRepository.findDistinctTmdbIdsByCity(city, LocalDate.now(), null).isEmpty()) {
+            return;
+        }
         movieRepository.findByCatalogActiveTrue().stream()
                 .filter(movie -> movie.getTmdbId() != null)
+                .limit(3)
                 .forEach(movie -> showInventoryService.ensureShowsForTmdbMovieInCity(movie, city));
     }
 
