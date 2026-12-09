@@ -171,6 +171,7 @@ public class ShowService {
         if (resolvedCity == null) {
             throw new IllegalArgumentException("City is required");
         }
+        ensureCurrentCityInventory(resolvedCity);
         LocalDate today = LocalDate.now();
         CityShowAvailabilityResponse response = new CityShowAvailabilityResponse();
         response.setCity(resolvedCity);
@@ -184,6 +185,7 @@ public class ShowService {
         if (resolvedCity == null) {
             throw new IllegalArgumentException("City is required");
         }
+        ensureCurrentCityInventory(resolvedCity);
         LocalDate today = LocalDate.now();
         String resolvedLanguage = blankToNull(language);
         List<Movie> movies = showRepository.findDistinctMoviesByCity(resolvedCity, today, resolvedLanguage);
@@ -215,6 +217,17 @@ public class ShowService {
             movieTrailerService.enrichBookableMovieResponse(dto, movie);
             return dto;
         }).collect(Collectors.toList());
+    }
+
+    /**
+     * Repairs an expired seeded catalogue lazily while preserving the database as the
+     * source of truth. This keeps city filtering useful after a deployment without
+     * introducing mock movies or showtimes.
+     */
+    private void ensureCurrentCityInventory(String city) {
+        movieRepository.findByCatalogActiveTrue().stream()
+                .filter(movie -> movie.getTmdbId() != null)
+                .forEach(movie -> showInventoryService.ensureShowsForTmdbMovieInCity(movie, city));
     }
 
     /**
