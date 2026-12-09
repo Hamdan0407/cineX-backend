@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.UUID;
+import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -81,6 +82,26 @@ class AiAssistantServiceTest {
 
         AiAssistantService.ChatResponse res = service.chat(10L, null, "Interstellar", "Chennai");
         assertTrue(res.reply().contains("Interstellar"));
+    }
+
+    @Test
+    void chatAnswersMovieReleaseDateQuestions() {
+        Movie movie = new Movie();
+        movie.setTitle("Avengers: Doomsday");
+        movie.setReleaseDate(LocalDate.of(2026, 12, 17));
+
+        when(conversationRepository.save(any(AiConversation.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(messageRepository.save(any(AiMessage.class)))
+                .thenAnswer(inv -> {
+                    AiMessage msg = inv.getArgument(0);
+                    msg.setId(3L);
+                    return msg;
+                });
+        when(assistantTools.searchMovies("when is doomsday")).thenReturn(List.of(movie));
+
+        AiAssistantService.ChatResponse res = service.chat(10L, null, "when is doomsday", "Bengaluru");
+        assertTrue(res.reply().contains("December 17, 2026"));
     }
 
     @Test

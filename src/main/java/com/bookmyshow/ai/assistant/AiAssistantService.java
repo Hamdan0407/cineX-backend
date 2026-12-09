@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 
@@ -117,6 +118,16 @@ public class AiAssistantService {
         List<Movie> matches = assistantTools.searchMovies(query);
         if (!matches.isEmpty()) {
             Movie top = matches.get(0);
+            boolean asksForDate = lower.contains("when") || lower.contains("date")
+                    || lower.contains("release") || lower.contains("coming out")
+                    || lower.contains("premiere");
+            if (asksForDate) {
+                if (top.getReleaseDate() != null) {
+                    return String.format("%s is scheduled to release on %s.", top.getTitle(),
+                            top.getReleaseDate().format(DateTimeFormatter.ofPattern("MMMM d, yyyy")));
+                }
+                return String.format("I found %s, but its release date is not available in the CineX catalogue yet.", top.getTitle());
+            }
             String resolvedCity = (city != null && !city.isBlank()) ? city : "Chennai";
             List<ShowResponse> shows = top.getTmdbId() != null
                     ? assistantTools.getShowtimes(top.getTmdbId(), resolvedCity)
