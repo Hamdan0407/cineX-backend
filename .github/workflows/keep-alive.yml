@@ -1,0 +1,13 @@
+name: Keep Render Backend Warm
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping CineX backend health endpoint
+        run: curl -fsS --max-time 30 https://cinex-backend-rhjw.onrender.com/actuator/health || true
