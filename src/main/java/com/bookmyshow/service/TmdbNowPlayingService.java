@@ -43,6 +43,18 @@ public class TmdbNowPlayingService {
     }
 
     public List<JsonNode> fetchNowPlayingMovies(int maxPages) {
+        return fetchMovies("now_playing", maxPages);
+    }
+
+    public List<JsonNode> fetchUpcomingMovies() {
+        return fetchUpcomingMovies(DEFAULT_MAX_PAGES);
+    }
+
+    public List<JsonNode> fetchUpcomingMovies(int maxPages) {
+        return fetchMovies("upcoming", maxPages);
+    }
+
+    private List<JsonNode> fetchMovies(String endpoint, int maxPages) {
         String apiKey = tmdbProperties.getApiKey();
         if (apiKey == null || apiKey.isBlank()) {
             log.warn("TMDB API key is not configured");
@@ -53,7 +65,7 @@ public class TmdbNowPlayingService {
         Set<Long> seen = new HashSet<>();
 
         for (int page = 1; page <= Math.max(1, maxPages); page++) {
-            List<JsonNode> pageResults = fetchPage(apiKey, page);
+            List<JsonNode> pageResults = fetchPage(apiKey, endpoint, page);
             if (pageResults.isEmpty()) {
                 break;
             }
@@ -71,13 +83,13 @@ public class TmdbNowPlayingService {
                 (JsonNode movie) -> movie.has("popularity") ? movie.get("popularity").asDouble() : 0.0
         ).reversed());
 
-        log.info("TMDB now_playing region={} returned {} movies", REGION, collected.size());
+        log.info("TMDB {} region={} returned {} movies", endpoint, REGION, collected.size());
         return collected;
     }
 
-    private List<JsonNode> fetchPage(String apiKey, int page) {
+    private List<JsonNode> fetchPage(String apiKey, String endpoint, int page) {
         String url = UriComponentsBuilder
-                .fromUriString(tmdbProperties.getBaseUrl() + "/movie/now_playing")
+                .fromUriString(tmdbProperties.getBaseUrl() + "/movie/" + endpoint)
                 .queryParam("api_key", apiKey)
                 .queryParam("region", REGION)
                 .queryParam("language", LANGUAGE)
@@ -96,12 +108,12 @@ public class TmdbNowPlayingService {
                 }
                 return List.of();
             } catch (RestClientException ex) {
-                log.warn("TMDB now_playing page {} attempt {} failed: {}", page, attempt, ex.getMessage());
+                log.warn("TMDB {} page {} attempt {} failed: {}", endpoint, page, attempt, ex.getMessage());
                 if (attempt < MAX_RETRIES) {
                     sleepQuietly(300L * attempt);
                 }
             } catch (Exception ex) {
-                log.error("TMDB now_playing page {} parse error: {}", page, ex.getMessage());
+                log.error("TMDB {} page {} parse error: {}", endpoint, page, ex.getMessage());
                 return List.of();
             }
         }

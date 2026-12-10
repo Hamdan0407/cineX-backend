@@ -204,10 +204,14 @@ public class MovieSearchService {
     private int titleDistance(String query, String title) {
         String normalizedQuery = normalize(query);
         String normalizedTitle = normalize(title);
-        int best = editDistance(normalizedQuery, normalizedTitle);
+        int best = normalizedTitle.contains(normalizedQuery) ? 0 : editDistance(normalizedQuery, normalizedTitle);
         if (title != null) {
             for (String token : title.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) {
-                if (!token.isBlank()) best = Math.min(best, editDistance(normalizedQuery, token));
+                if (!token.isBlank()) {
+                    String normalizedToken = normalize(token);
+                    best = Math.min(best, normalizedToken.contains(normalizedQuery)
+                            ? 0 : editDistance(normalizedQuery, normalizedToken));
+                }
             }
         }
         return best;

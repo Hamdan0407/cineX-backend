@@ -81,7 +81,7 @@ public class TmdbCatalogSyncService {
 
     public Map<Long, Movie> syncAndGetActiveMovies(int limit) {
 
-        List<TmdbMovieSnapshot> snapshots = fetchNowPlayingSnapshots(limit);
+        List<TmdbMovieSnapshot> snapshots = fetchCatalogSnapshots(limit);
 
         Map<Long, Movie> activeByTmdbId = new LinkedHashMap<>();
 
@@ -129,14 +129,15 @@ public class TmdbCatalogSyncService {
 
             } else if (movie.getTmdbId() != null && !activeIds.contains(movie.getTmdbId())
 
-                    && Boolean.TRUE.equals(movie.getCatalogActive())) {
+                    && Boolean.TRUE.equals(movie.getCatalogActive())
+                    && !isUpcoming(movie)) {
 
                 movie.setCatalogActive(false);
 
                 movieRepository.save(movie);
                 searchOutboxService.recordUpsert(movie);
 
-                log.info("Deactivated catalogue movie no longer in TMDB now playing: {} (tmdbId={})",
+                log.info("Deactivated catalogue movie no longer in TMDB catalogue: {} (tmdbId={})",
 
                         movie.getTitle(), movie.getTmdbId());
 
@@ -225,7 +226,8 @@ public class TmdbCatalogSyncService {
 
         }
 
-        movie.setStatus("NOW_SHOWING");
+        movie.setStatus(snapshot.releaseDate() != null && snapshot.releaseDate().isAfter(LocalDate.now())
+                ? "COMING_SOON" : "NOW_SHOWING");
 
     }
 
@@ -271,6 +273,26 @@ public class TmdbCatalogSyncService {
 
         return snapshots;
 
+    }
+
+    private List<TmdbMovieSnapshot> fetchCatalogSnapshots(int limit) {
+        List<TmdbMovieSnapshot> nowPlaying = fetchNowPlayingSnapshots(limit);
+        if (isTestCatalogMode()) return nowPlaying;
+
+        Map<Long, TmdbMovieSnapshot> merged = new LinkedHashMap<>();
+        nowPlaying.forEach(snapshot -> merged.put(snapshot.tmdbId(), snapshot));
+        for (JsonNode node : tmdbNowPlayingService.fetchUpcomingMovies(3)) {
+            if (node != null && node.has("id")) {
+                TmdbMovieSnapshot snapshot = toSnapshot(node);
+                merged.putIfAbsent(snapshot.tmdbId(), snapshot);
+            }
+        }
+        return new ArrayList<>(merged.values());
+    }
+
+    private boolean isUpcoming(Movie movie) {
+        return "COMING_SOON".equalsIgnoreCase(movie.getStatus())
+                || (movie.getReleaseDate() != null && movie.getReleaseDate().isAfter(LocalDate.now()));
     }
 
 
