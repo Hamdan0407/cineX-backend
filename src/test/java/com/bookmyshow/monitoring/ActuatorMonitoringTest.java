@@ -1,5 +1,7 @@
 package com.bookmyshow.monitoring;
 
+import com.bookmyshow.BookmyshowApplication;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +13,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(classes = BookmyshowApplication.class)
 @AutoConfigureMockMvc
 public class ActuatorMonitoringTest {
 
