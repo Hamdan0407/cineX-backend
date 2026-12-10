@@ -41,7 +41,7 @@ public class MovieGluClient {
                 .header("client", clientId).header("x-api-key", apiKey).header("authorization", authorization)
                 .header("territory", territory).header("api-version", apiVersion).header("geolocation", geolocation)
                 .header("device-datetime", DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(java.time.ZoneOffset.UTC).format(Instant.now()))
-                .retrieve().onStatus(HttpStatusCode::isError, (req,res) -> { throw new RestClientException("MovieGlu request failed: " + res.getStatusCode()); })
+                .retrieve().onStatus(HttpStatusCode::isError, (req,res) -> { throw new RestClientException("MovieGlu request failed: " + res.getStatusCode() + " MG-message=" + res.getHeaders().getFirst("MG-message")); })
                 .body(String.class);
         try { return mapper.readTree(body); } catch (Exception e) { throw new RestClientException("Invalid MovieGlu response", e); }
     }
