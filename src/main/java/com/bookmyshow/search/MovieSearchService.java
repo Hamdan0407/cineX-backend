@@ -53,7 +53,7 @@ public class MovieSearchService {
                 long id = hit.path("_source").path("id").asLong(hit.path("_id").asLong());
                 movieRepository.findById(id).map(movieService::toSearchResponse).ifPresent(results::add);
             }
-            return results;
+            return results.isEmpty() ? fuzzyFallback(query, genre, language, page, size) : results;
         } catch (Exception ex) {
             log.warn("OpenSearch unavailable; using PostgreSQL fallback: {}", ex.getMessage());
             return fallback(query, genre, language, page, size);
@@ -152,13 +152,69 @@ public class MovieSearchService {
 
     private List<MovieResponse> fallback(String query, String genre, String language, int page, int size) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        return movieRepository.findByCatalogActiveTrue().stream()
+        List<Movie> matches = movieRepository.findByCatalogActiveTrue().stream()
                 .filter(movie -> q.isBlank() || contains(movie.getTitle(), q) || contains(movie.getDescription(), q)
                         || contains(movie.getGenre(), q) || contains(movie.getLanguage(), q) || contains(movie.getCast(), q))
                 .filter(movie -> genre == null || genre.isBlank() || contains(movie.getGenre(), genre.toLowerCase(Locale.ROOT)))
                 .filter(movie -> language == null || language.isBlank() || contains(movie.getLanguage(), language.toLowerCase(Locale.ROOT)))
-                .skip((long) Math.max(page, 0) * Math.max(size, 1)).limit(Math.max(1, Math.min(size, 50)))
-                .map(movieService::toSearchResponse).toList();
+                .toList();
+        if (!matches.isEmpty() || q.isBlank()) {
+            return pageAndMap(matches, page, size);
+        }
+        return fuzzyFallback(query, genre, language, page, size);
+    }
+
+    private List<MovieResponse> fuzzyFallback(String query, String genre, String language, int page, int size) {
+        String q = normalize(query);
+        if (q.isBlank()) return List.of();
+        int maxDistance = Math.max(2, Math.min(3, (q.length() + 1) / 2));
+        return movieRepository.findByCatalogActiveTrue().stream()
+                .filter(movie -> genre == null || genre.isBlank() || contains(movie.getGenre(), genre.toLowerCase(Locale.ROOT)))
+                .filter(movie -> language == null || language.isBlank() || contains(movie.getLanguage(), language.toLowerCase(Locale.ROOT)))
+                .map(movie -> Map.entry(movie, titleDistance(q, movie.getTitle())))
+                .filter(entry -> entry.getValue() <= maxDistance)
+                .sorted(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
+                .skip((long) Math.max(page, 0) * Math.max(size, 1))
+                .limit(Math.max(1, Math.min(size, 50)))
+                .toList()
+                .stream()
+                .map(movieService::toSearchResponse)
+                .toList();
+    }
+
+    private List<MovieResponse> pageAndMap(List<Movie> movies, int page, int size) {
+        return movies.stream().skip((long) Math.max(page, 0) * Math.max(size, 1))
+                .limit(Math.max(1, Math.min(size, 50))).map(movieService::toSearchResponse).toList();
+    }
+
+    private String normalize(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    private int titleDistance(String query, String title) {
+        String normalizedQuery = normalize(query);
+        String normalizedTitle = normalize(title);
+        int best = editDistance(normalizedQuery, normalizedTitle);
+        if (title != null) {
+            for (String token : title.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) {
+                if (!token.isBlank()) best = Math.min(best, editDistance(normalizedQuery, token));
+            }
+        }
+        return best;
+    }
+
+    private int editDistance(String left, String right) {
+        int[] previous = new int[right.length() + 1];
+        for (int j = 0; j <= right.length(); j++) previous[j] = j;
+        for (int i = 1; i <= left.length(); i++) {
+            int[] current = new int[right.length() + 1]; current[0] = i;
+            for (int j = 1; j <= right.length(); j++) {
+                current[j] = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + (left.charAt(i - 1) == right.charAt(j - 1) ? 0 : 1));
+            }
+            previous = current;
+        }
+        return previous[right.length()];
     }
 
     private List<Map<String, Object>> filters(String genre, String language) {
