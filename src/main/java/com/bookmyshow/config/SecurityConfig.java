@@ -69,7 +69,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> {
                 // Public GET endpoints
                 auth.requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/search/**", "/api/theatres/**", "/api/shows/**", "/api/tmdb/**", "/api/media/**", "/api/seats/screen/**", "/api/movieglu/**", "/api/external/bookmyshow/**").permitAll();
-                auth.requestMatchers(HttpMethod.GET, "/api/cities", "/api/cities/search").permitAll();
+                auth.requestMatchers(HttpMethod.GET, "/api/cities", "/api/cities/search", "/api/meta/version").permitAll();
                 // Public POST user registration/login
                 auth.requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll();
                 // Documentation & Monitoring & WebSockets
