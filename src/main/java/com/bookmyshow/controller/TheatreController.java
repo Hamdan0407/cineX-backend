@@ -3,6 +3,8 @@ package com.bookmyshow.controller;
 import com.bookmyshow.dto.TheatreRequest;
 import com.bookmyshow.dto.TheatreResponse;
 import com.bookmyshow.service.TheatreService;
+import com.bookmyshow.service.GoogleTheatreDiscoveryService;
+import com.bookmyshow.dto.GoogleTheatreResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,10 +24,12 @@ public class TheatreController {
     
     private final TheatreService theatreService;
     private final com.bookmyshow.service.AdminAuthService adminAuthService;
+    private final GoogleTheatreDiscoveryService googleTheatreDiscoveryService;
 
-    public TheatreController(TheatreService theatreService, com.bookmyshow.service.AdminAuthService adminAuthService) {
+    public TheatreController(TheatreService theatreService, com.bookmyshow.service.AdminAuthService adminAuthService, GoogleTheatreDiscoveryService googleTheatreDiscoveryService) {
         this.theatreService = theatreService;
         this.adminAuthService = adminAuthService;
+        this.googleTheatreDiscoveryService = googleTheatreDiscoveryService;
     }
 
     @Operation(summary = "Create theatre")
@@ -55,7 +59,12 @@ public class TheatreController {
         @ApiResponse(responseCode = "200", description = "Successfully retrieved theatres list")
     })
     @GetMapping
-    public ResponseEntity<List<TheatreResponse>> getAllTheatres() {
+    public ResponseEntity<?> getAllTheatres(@RequestParam(required = false) String city,
+                                            @RequestParam(defaultValue = "20") int pageSize,
+                                            @RequestParam(required = false) String pageToken) {
+        if (city != null && !city.isBlank()) {
+            return ResponseEntity.ok(googleTheatreDiscoveryService.find(city, pageSize, pageToken));
+        }
         return ResponseEntity.ok(theatreService.getAllTheatres());
     }
 
