@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -44,7 +43,6 @@ public class ApifyBookmyshowClient {
     }
 
     @RateLimiter(name = "apifyBookmyshow")
-    @Cacheable(value = "apifyBookmyshowV3", key = "#city.toLowerCase() + ':' + #showtimeDays + ':' + #maxItems", unless = "#result == null || #result.isBlank()")
     public String fetchMoviesJson(String city, int showtimeDays, int maxItems) {
         if (token.isBlank()) return mapper.createObjectNode().put("state", "UNCONFIGURED").toString();
         int requested = Math.min(Math.max(maxItems, 1), 50);
@@ -74,6 +72,7 @@ public class ApifyBookmyshowClient {
                     .contentType(MediaType.APPLICATION_JSON).body(mapper.writeValueAsString(input))
                     .retrieve().body(String.class);
             mapper.readTree(response);
+            cache().put(cacheKey, response);
             return response;
         } catch (Exception ex) { throw new RestClientException("Apify BookMyShow request failed", ex); }
         finally {
@@ -84,11 +83,22 @@ public class ApifyBookmyshowClient {
     }
 
     private String cached(String key) {
-        Cache cache = cacheManager.getCache("apifyBookmyshowV3");
+        Cache cache = cache();
         if (cache == null) return null;
         Cache.ValueWrapper value = cache.get(key);
-        return value == null ? null : (value.get() instanceof String s ? s : null);
+        if (value == null) return null;
+        if (!(value.get() instanceof String s)) { cache.evict(key); return null; }
+        try {
+            JsonNode json = mapper.readTree(s);
+            if (json == null || !json.isArray()) { cache.evict(key); return null; }
+            return s;
+        } catch (Exception ex) {
+            cache.evict(key);
+            return null;
+        }
     }
+
+    private Cache cache() { return cacheManager.getCache("apifyBookmyshowV3"); }
 
     private boolean reserveMonthlyBudget(int listings) {
         String key = "cinex:apify:budget:" + java.time.YearMonth.now();
