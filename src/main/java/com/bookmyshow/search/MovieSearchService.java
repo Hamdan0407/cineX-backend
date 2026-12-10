@@ -181,6 +181,7 @@ public class MovieSearchService {
                 .filter(movie -> genre == null || genre.isBlank() || contains(movie.getGenre(), genre.toLowerCase(Locale.ROOT)))
                 .filter(movie -> language == null || language.isBlank() || contains(movie.getLanguage(), language.toLowerCase(Locale.ROOT)))
                 .map(movie -> Map.entry(movie, titleDistance(q, movie.getTitle())))
+                .filter(entry -> normalize(entry.getKey().getTitle()).length() >= q.length())
                 .filter(entry -> entry.getValue() <= maxDistance)
                 .sorted(Map.Entry.comparingByValue())
                 .map(Map.Entry::getKey)
@@ -221,6 +222,7 @@ public class MovieSearchService {
         String normalizedQuery = normalize(query);
         String normalizedTitle = normalize(title);
         if (normalizedQuery.isBlank() || normalizedTitle.contains(normalizedQuery)) return true;
+        if (normalizedTitle.length() < normalizedQuery.length()) return false;
         int maxDistance = Math.max(2, Math.min(3, (normalizedQuery.length() + 1) / 2));
         return titleDistance(normalizedQuery, title) <= maxDistance;
     }
