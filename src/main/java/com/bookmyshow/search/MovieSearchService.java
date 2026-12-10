@@ -60,7 +60,9 @@ public class MovieSearchService {
             }
             if (!titleMatches.isEmpty()) return titleMatches;
             List<MovieResponse> fuzzyMatches = fuzzyFallback(query, genre, language, page, size);
-            return fuzzyMatches.isEmpty() ? results : fuzzyMatches;
+            // Never expose OpenSearch's broad description/cast fuzzy hits when no
+            // movie title is relevant. A search with no title match must be empty.
+            return fuzzyMatches;
         } catch (Exception ex) {
             log.warn("OpenSearch unavailable; using PostgreSQL fallback: {}", ex.getMessage());
             return fallback(query, genre, language, page, size);
