@@ -47,6 +47,8 @@ public class MovieGluClient {
     }
 
     private JsonNode fallback(String resource, java.util.Map<String, ?> params, Throwable error) {
-        return mapper.createObjectNode().put("state", "UNAVAILABLE").put("message", "MovieGlu is temporarily unavailable");
+        String detail = error.getMessage() == null ? "Network or provider error" : error.getMessage();
+        String code = detail.matches(".*(401|403).*" ) ? "AUTH_REJECTED" : detail.contains("429") ? "QUOTA_EXCEEDED" : "UNAVAILABLE";
+        return mapper.createObjectNode().put("state", code).put("message", code.equals("AUTH_REJECTED") ? "MovieGlu rejected the configured credentials." : code.equals("QUOTA_EXCEEDED") ? "MovieGlu request quota reached." : "MovieGlu is temporarily unavailable.");
     }
 }

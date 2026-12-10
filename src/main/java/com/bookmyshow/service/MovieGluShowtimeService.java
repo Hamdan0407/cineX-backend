@@ -46,7 +46,7 @@ public class MovieGluShowtimeService {
                 if (id > 0) return client.get("filmShowTimes", Map.of("film_id", id, "date", date));
             }
         }
-        return client.get("filmShowTimes", Map.of("film_id", 0, "date", date));
+        return new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("state", "FILM_NOT_FOUND").put("message", "This film is not listed by MovieGlu for the configured territory.");
     }
 
     private String normalize(String value) {
