@@ -10,7 +10,7 @@ import java.util.Map;
 public class BuildVersionController {
     private final String version;
 
-    public BuildVersionController(@Value("${git.commit.id.abbrev:${CINEX_BUILD_VERSION:${cinex.build-version:unknown}}}") String version) {
+    public BuildVersionController(@Value("${RENDER_GIT_COMMIT:${git.commit.id.abbrev:${CINEX_BUILD_VERSION:${cinex.build-version:unknown}}}}") String version) {
         this.version = version;
     }
 
