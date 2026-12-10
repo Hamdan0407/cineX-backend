@@ -68,7 +68,7 @@ public class SecurityConfig {
                     .accessDeniedHandler(securityErrorResponseHandler.accessDeniedHandler()))
             .authorizeHttpRequests(auth -> {
                 // Public GET endpoints
-                auth.requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/search/**", "/api/theatres/**", "/api/shows/**", "/api/tmdb/**", "/api/media/**", "/api/seats/screen/**").permitAll();
+                auth.requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/search/**", "/api/theatres/**", "/api/shows/**", "/api/tmdb/**", "/api/media/**", "/api/seats/screen/**", "/api/movieglu/**").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/cities", "/api/cities/search").permitAll();
                 // Public POST user registration/login
                 auth.requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll();
