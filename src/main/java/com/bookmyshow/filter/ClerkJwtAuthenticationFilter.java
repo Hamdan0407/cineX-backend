@@ -79,7 +79,7 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
         // catalog answer 401 even though SecurityConfig permits it anonymously. The city picker
         // could then search cities but never list them.
         if ("GET".equalsIgnoreCase(method) &&
-           (path.startsWith("/api/movies") || path.startsWith("/api/theatres") || path.startsWith("/api/movieglu") ||
+           (path.startsWith("/api/movies") || path.startsWith("/api/theatres") || path.startsWith("/api/movieglu") || path.startsWith("/api/external/bookmyshow") ||
             path.startsWith("/api/shows") || path.startsWith("/api/tmdb") ||
             path.startsWith("/api/seats/screen") ||
             path.equals("/api/cities") || path.equals("/api/cities/search"))) {

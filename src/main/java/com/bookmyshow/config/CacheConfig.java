@@ -83,6 +83,8 @@ public class CacheConfig {
                 cacheConfigurations.put("theatres", defaultConfig.entryTtl(Duration.ofMinutes(30)));
                 cacheConfigurations.put("cities", defaultConfig.entryTtl(Duration.ofHours(6)));
                 cacheConfigurations.put("shows", defaultConfig.entryTtl(Duration.ofMinutes(15)));
+                // Short-lived external listings; do not persist as CineX booking inventory.
+                cacheConfigurations.put("apifyBookmyshow", defaultConfig.entryTtl(Duration.ofMinutes(10)));
 
                 RedisCacheManager redisCacheManager = RedisCacheManager.builder(connectionFactory)
                         .cacheDefaults(defaultConfig)
