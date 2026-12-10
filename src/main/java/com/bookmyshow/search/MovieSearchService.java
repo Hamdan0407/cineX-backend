@@ -49,11 +49,18 @@ public class MovieSearchService {
             Response response = client.performRequest(request);
             JsonNode hits = objectMapper.readTree(EntityUtils.toString(response.getEntity())).path("hits").path("hits");
             List<MovieResponse> results = new ArrayList<>();
+            List<MovieResponse> titleMatches = new ArrayList<>();
             for (JsonNode hit : hits) {
                 long id = hit.path("_source").path("id").asLong(hit.path("_id").asLong());
-                movieRepository.findById(id).map(movieService::toSearchResponse).ifPresent(results::add);
+                movieRepository.findById(id).map(movie -> {
+                    MovieResponse result = movieService.toSearchResponse(movie);
+                    if (isLikelyTitleMatch(query, movie.getTitle())) titleMatches.add(result);
+                    return result;
+                }).ifPresent(results::add);
             }
-            return results.isEmpty() ? fuzzyFallback(query, genre, language, page, size) : results;
+            if (!titleMatches.isEmpty()) return titleMatches;
+            List<MovieResponse> fuzzyMatches = fuzzyFallback(query, genre, language, page, size);
+            return fuzzyMatches.isEmpty() ? results : fuzzyMatches;
         } catch (Exception ex) {
             log.warn("OpenSearch unavailable; using PostgreSQL fallback: {}", ex.getMessage());
             return fallback(query, genre, language, page, size);
@@ -202,6 +209,14 @@ public class MovieSearchService {
             }
         }
         return best;
+    }
+
+    private boolean isLikelyTitleMatch(String query, String title) {
+        String normalizedQuery = normalize(query);
+        String normalizedTitle = normalize(title);
+        if (normalizedQuery.isBlank() || normalizedTitle.contains(normalizedQuery)) return true;
+        int maxDistance = Math.max(2, Math.min(3, (normalizedQuery.length() + 1) / 2));
+        return titleDistance(normalizedQuery, title) <= maxDistance;
     }
 
     private int editDistance(String left, String right) {
