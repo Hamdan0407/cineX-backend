@@ -44,7 +44,7 @@ public class ApifyBookmyshowClient {
     }
 
     @RateLimiter(name = "apifyBookmyshow")
-    @Cacheable(value = "apifyBookmyshowV2", key = "#city.toLowerCase() + ':' + #showtimeDays + ':' + #maxItems", unless = "#result == null || #result.isBlank()")
+    @Cacheable(value = "apifyBookmyshowV3", key = "#city.toLowerCase() + ':' + #showtimeDays + ':' + #maxItems", unless = "#result == null || #result.isBlank()")
     public String fetchMoviesJson(String city, int showtimeDays, int maxItems) {
         if (token.isBlank()) return mapper.createObjectNode().put("state", "UNCONFIGURED").toString();
         int requested = Math.min(Math.max(maxItems, 1), 50);
@@ -84,7 +84,7 @@ public class ApifyBookmyshowClient {
     }
 
     private String cached(String key) {
-        Cache cache = cacheManager.getCache("apifyBookmyshowV2");
+        Cache cache = cacheManager.getCache("apifyBookmyshowV3");
         if (cache == null) return null;
         Cache.ValueWrapper value = cache.get(key);
         return value == null ? null : (value.get() instanceof String s ? s : null);
