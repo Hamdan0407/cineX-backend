@@ -10,8 +10,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
+import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +40,7 @@ public class MovieGluClient {
         String body = client.get().uri(uri -> { var b = uri.path("/" + resource + "/"); params.forEach((k,v) -> b.queryParam(k,v)); return b.build(); })
                 .header("client", clientId).header("x-api-key", apiKey).header("authorization", authorization)
                 .header("territory", territory).header("api-version", apiVersion).header("geolocation", geolocation)
-                .header("device-datetime", LocalDateTime.now(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS")))
+                .header("device-datetime", DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(java.time.ZoneOffset.UTC).format(Instant.now()))
                 .retrieve().onStatus(HttpStatusCode::isError, (req,res) -> { throw new RestClientException("MovieGlu request failed: " + res.getStatusCode()); })
                 .body(String.class);
         try { return mapper.readTree(body); } catch (Exception e) { throw new RestClientException("Invalid MovieGlu response", e); }
