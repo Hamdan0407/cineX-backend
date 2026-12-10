@@ -281,13 +281,16 @@ public class TmdbCatalogSyncService {
 
         Map<Long, TmdbMovieSnapshot> merged = new LinkedHashMap<>();
         nowPlaying.forEach(snapshot -> merged.put(snapshot.tmdbId(), snapshot));
-        for (JsonNode node : tmdbNowPlayingService.fetchUpcomingMovies(3)) {
+        // Keep startup bounded: the first upcoming page contains the nearest
+        // releases and is sufficient for title discovery without flooding the
+        // database/outbox during Render boot.
+        for (JsonNode node : tmdbNowPlayingService.fetchUpcomingMovies(1)) {
             if (node != null && node.has("id")) {
                 TmdbMovieSnapshot snapshot = toSnapshot(node);
                 merged.putIfAbsent(snapshot.tmdbId(), snapshot);
             }
         }
-        return new ArrayList<>(merged.values());
+        return new ArrayList<>(merged.values()).stream().limit(Math.max(limit, DEFAULT_SYNC_LIMIT) * 2).toList();
     }
 
     private boolean isUpcoming(Movie movie) {
