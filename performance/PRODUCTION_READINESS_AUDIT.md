@@ -274,3 +274,13 @@ Using an intentionally unavailable localhost port, seat acquisition failed
 closed with `SeatLockUnavailableException` and a connection-refused root
 cause; the healthy Memurai endpoint then acquired a seat successfully. The
 focused suite passed all 7 tests with zero failures and zero errors.
+
+### Active Prometheus scrape verification — 2026-12-11
+
+Prometheus 3.17.0 and the Phase 3 Spring Boot service were run together on
+localhost. After the configured scrape interval, the Prometheus target
+`cinex-backend` reported `health=up` with an empty scrape error. PromQL
+queries returned `up{job="cinex-backend"}=1` and one
+`hikaricp_connections_active` series. Both processes were then stopped
+gracefully. This verifies an active scrape and query path, not just static
+configuration parsing.
