@@ -239,3 +239,26 @@ localhost Redis/Memurai endpoint. The complete Maven backend suite completed
 with 53 Surefire reports and no reported failures or errors using the local
 test profile plus native Redis. This proves the applicable test suite is green;
 it does not prove full production payment-provider or network-failure behavior.
+
+### Native observability runtime check — 2026-12-11
+
+The official Prometheus v3.17.0 Windows binary was started without Docker.
+`/-/ready` returned `Prometheus Server is Ready.` and the configured
+`cinex-backend` target was discovered. The target was correctly reported
+`down` while the Spring Boot process was stopped, confirming that scrape
+health is visible rather than being hidden. Earlier in the same run the
+backend exposed the expected Micrometer HTTP, HikariCP, JVM and process
+metrics on `/actuator/prometheus`.
+
+The official OpenTelemetry Collector Contrib v0.167.0 binary was also started
+without Docker. Its startup completed successfully and it listened on OTLP
+gRPC `127.0.0.1:4317` and OTLP HTTP `127.0.0.1:4318`. The local collector
+configuration routes received telemetry to a debug exporter. A complete
+application-to-collector trace was not generated, so distributed tracing is
+still not certified end to end. Grafana runtime was not installed or started;
+the versioned dashboard JSON is present for import.
+
+This is native observability availability evidence, not a claim that the
+monitoring stack is production-ready. Remaining gaps are an active backend
+scrape during a sustained run, dashboard rendering verification, alert firing
+verification, and an application trace exported through OTLP.
