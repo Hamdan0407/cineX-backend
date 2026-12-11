@@ -31,7 +31,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Scan dependencies, secrets, and IaC
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -50,7 +50,7 @@ jobs:
       - name: Build production image
         run: docker build --tag cinex-backend:ci .
       - name: Scan production image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: cinex-backend:ci
           scan-type: image
