@@ -22,6 +22,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.bookmyshow.exception.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 
@@ -166,11 +167,21 @@ public class ShowService {
         return toResponses(showRepository.findByTmdbIdAndCity(tmdbId, resolvedCity, LocalDate.now(), blankToNull(language)));
     }
 
+    @Transactional
     public CityShowAvailabilityResponse getCityAvailability(String city, String language) {
         String resolvedCity = resolveCity(city);
         if (resolvedCity == null) {
             throw new IllegalArgumentException("City is required");
         }
+
+        // Availability is the first city-level request made by the frontend. Provision every
+        // active catalogue movie here so changing cities exposes the complete inventory instead
+        // of only titles whose detail page was opened previously.
+        tmdbCatalogSyncService.syncAndGetActiveMovies().values().stream()
+                .filter(movie -> Boolean.TRUE.equals(movie.getCatalogActive()))
+                .filter(movie -> movie.getTmdbId() != null)
+                .forEach(movie -> showInventoryService.ensureShowsForTmdbMovieInCity(movie, resolvedCity));
+
         LocalDate today = LocalDate.now();
         CityShowAvailabilityResponse response = new CityShowAvailabilityResponse();
         response.setCity(resolvedCity);
