@@ -1,0 +1,10 @@
+{
+  "title": "CineX API Overview",
+  "schemaVersion": 39,
+  "panels": [
+    {"type":"timeseries","title":"HTTP p95 latency","targets":[{"expr":"histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket[5m])))"}]},
+    {"type":"timeseries","title":"HTTP 5xx rate","targets":[{"expr":"sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) / sum(rate(http_server_requests_seconds_count[5m]))"}]},
+    {"type":"timeseries","title":"Hikari active connections","targets":[{"expr":"hikaricp_connections_active"},{"expr":"hikaricp_connections_pending"}]},
+    {"type":"timeseries","title":"Redis commands","targets":[{"expr":"spring_data_repository_invocations_seconds_count"}]}
+  ]
+}
