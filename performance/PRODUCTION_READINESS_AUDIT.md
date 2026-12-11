@@ -292,3 +292,36 @@ endpoint and completed with 53 Surefire reports, with no failure or error
 lines. The frontend production build also completed successfully with
 TypeScript compilation and Vite output (`439.18 kB` JavaScript, `93.70 kB`
 CSS before gzip).
+
+### Phase 3 mixed-load profiling and pool tuning — 2026-12-11
+
+An isolated 100-VU, 45-second mixed read run generated 9,080 requests with
+0% errors and p95 1.16 s. A 91-second JFR recording captured the same run.
+The recording showed 26,165 parallel GC-phase events, 12,415 allocation
+samples, and byte arrays as 43.84% of sampled allocation pressure. The hot
+method view did not identify a single dominant application method, indicating
+request serialization/allocation and shared database work rather than a
+single slow controller.
+
+Endpoint isolation at 100 VUs and 30 seconds then separated the workload:
+movies p95 44 ms, availability 20.63 ms, bookable-movies 10.17 ms, and
+showtimes 163.67 ms, all with 0% errors. The mixed scenario therefore adds
+cross-endpoint contention at approximately 400 requests/second; the
+bookable-movies target itself is below 100 ms when warm.
+
+The Phase 3-only Hikari pool was tuned from the inherited 30 connections to
+10 minimum/50 maximum, with a 5-second acquisition timeout and 1-second
+validation timeout. A repeat of the same 100-VU, 45-second mixed run produced
+9,380 requests, 0% errors, p95 1.00 s, p99 2.02 s, and bookable-movies p95
+179 ms. This is a measurable improvement over the prior p95 1.16 s/p99
+2.43 s baseline, but it does not meet the 300 ms mixed-workload target.
+
+The endpoint-isolation k6 scenario is stored in
+`performance/k6/endpoint-profile.js` for reproducible per-route capacity
+measurements. The remaining mixed-load ceiling is documented rather than
+masked by changing thresholds.
+
+Prometheus 3.17.0 `promtool` validated the native configuration and all four
+alert rules successfully. This proves syntax and rule-loading readiness; it
+does not prove alert firing under an incident, which still requires a live
+fault-injection run.
