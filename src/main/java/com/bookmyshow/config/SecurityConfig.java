@@ -72,6 +72,9 @@ public class SecurityConfig {
                 auth.requestMatchers(HttpMethod.GET, "/api/cities", "/api/cities/search", "/api/meta/version").permitAll();
                 // Public POST user registration/login
                 auth.requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll();
+                // CineX Assistant supports both signed-in and guest conversations. Signed-in
+                // requests still receive their Clerk identity when a token is present.
+                auth.requestMatchers(HttpMethod.POST, "/api/ai/chat", "/api/ai/feedback").permitAll();
                 // Documentation & Monitoring & WebSockets
                 auth.requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/actuator/**", "/h2-console/**", "/ws/**").permitAll();
                 // The no-token REST fallback is available only to the isolated test environment.
