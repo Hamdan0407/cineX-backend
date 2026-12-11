@@ -211,6 +211,21 @@ and the owner value remained unchanged. Full HTTP booking concurrency, payment
 idempotency, Redis outage recovery and PostgreSQL outage recovery still require
 a native integration harness with seeded booking/auth fixtures.
 
+### Runtime observability evidence
+
+The native Phase 3 service started against PostgreSQL/Memurai and returned HTTP
+200 from `/actuator/health` and `/actuator/prometheus`. The Prometheus response
+was 71,953 bytes and emitted `http_server_requests_seconds_count`,
+`hikaricp_connections_active`, `jvm_memory_used_bytes`, and `process_cpu_usage`.
+The repository Prometheus/Grafana/alert configuration is therefore scrapeable;
+an actual long-running Grafana process and OTLP trace backend were not started,
+so trace delivery remains unverified.
+
+Focused reliability tests also passed: `BookingConcurrencyTest` 1/1,
+`RazorpayPaymentServiceTest` 5/5, and `SeatLockServiceRedisIntegrationTest`
+6/6, all with zero failures and zero errors. The complete backend run previously
+completed with 53 Surefire reports and no reported failures or errors.
+
 Phase 3 is not production-ready. The evidence demonstrates the 100-VU
 correctness gate and identifies a local 250+ VU latency limit, but does not
 support the requested 0.1% error target, 10,000-user capacity, or complete
