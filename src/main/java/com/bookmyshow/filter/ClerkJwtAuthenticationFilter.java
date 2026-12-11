@@ -42,6 +42,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final int MAX_BEARER_TOKEN_LENGTH = 4096;
+
     private final SecurityErrorResponseHandler securityErrorResponseHandler;
 
     @Value("${clerk.jwks-url:}")
@@ -147,6 +149,12 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
         if (token == null || token.isBlank()) {
             throw new BadCredentialsException("Missing JWT token");
         }
+        if (token.length() > MAX_BEARER_TOKEN_LENGTH) {
+            throw new BadCredentialsException("JWT token is too large");
+        }
+        if (!isTestEnv() && (issuer == null || issuer.isBlank() || jwksUrl == null || jwksUrl.isBlank())) {
+            throw new IllegalStateException("CLERK_ISSUER and CLERK_JWKS_URL must be configured");
+        }
         DecodedJWT jwt = JWT.decode(token);
         if (jwt.getExpiresAt() == null || jwt.getExpiresAt().before(new Date())) {
             throw new BadCredentialsException("Expired JWT token");
@@ -155,6 +163,9 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
         JwkProvider jwkProvider = getJwkProvider();
         if (jwkProvider != null) {
             try {
+                if (!"RS256".equals(jwt.getAlgorithm())) {
+                    throw new BadCredentialsException("Unsupported JWT algorithm");
+                }
                 Jwk jwk = jwkProvider.get(jwt.getKeyId());
                 Algorithm algorithm = Algorithm.RSA256((RSAPublicKey) jwk.getPublicKey(), null);
                 JWT.require(algorithm).withIssuer(issuer).build().verify(token);

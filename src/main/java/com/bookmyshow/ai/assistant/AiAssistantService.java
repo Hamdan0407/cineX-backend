@@ -123,7 +123,9 @@ public class AiAssistantService {
 
     private String generateGroundedReply(String query, String city, String clerkUserId) {
         String lower = query == null ? "" : query.toLowerCase();
-        if (lower.contains("cancel") || lower.contains("cancellation")) {
+        boolean asksToManageBooking = lower.contains("booking") || lower.contains("ticket")
+                || lower.startsWith("confirm cancel");
+        if ((lower.contains("cancel") || lower.contains("cancellation")) && asksToManageBooking) {
             return handleCancellationRequest(query, lower, clerkUserId);
         }
 
