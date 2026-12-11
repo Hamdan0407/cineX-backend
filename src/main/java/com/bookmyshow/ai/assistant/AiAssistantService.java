@@ -151,6 +151,20 @@ public class AiAssistantService {
         List<Movie> matches = assistantTools.searchMovies(query);
         if (!matches.isEmpty()) {
             Movie top = matches.get(0);
+            if (lower.contains("seat") || lower.contains("available")) {
+                String resolvedCity = (city != null && !city.isBlank()) ? city : "Chennai";
+                List<ShowResponse> shows = top.getTmdbId() != null
+                        ? assistantTools.getShowtimes(top.getTmdbId(), resolvedCity)
+                        : List.of();
+                if (shows.isEmpty()) {
+                    return String.format("I couldn’t find a live show for %s in %s.", top.getTitle(), resolvedCity);
+                }
+                ShowResponse show = shows.get(0);
+                long available = assistantTools.getSeatAvailability(show.getId()).stream()
+                        .filter(seat -> "AVAILABLE".equalsIgnoreCase(seat.getStatus())).count();
+                return String.format("%s has %d available seats for the %s show in %s.",
+                        top.getTitle(), available, show.getShowTime(), resolvedCity);
+            }
             boolean asksForDate = lower.contains("when") || lower.contains("date")
                     || lower.contains("release") || lower.contains("coming out")
                     || lower.contains("premiere");
