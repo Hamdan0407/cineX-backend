@@ -339,3 +339,10 @@ Dependency-Check could not complete because the NVD service rejected the
 request without an API key; no vulnerability result is claimed for the Java
 graph. A deployment security gate must rerun it with an approved NVD API key
 or an up-to-date offline database.
+
+After the Phase 3 Hikari change, the complete backend Maven suite was rerun
+against native Memurai. It produced 53 Surefire reports with no failure or
+error lines; the frontend regression suite separately passed 93 tests across
+11 files and the production build completed successfully. The security and
+regression gates are green for the tested local scope, while the Java CVE
+scan remains externally dependent on NVD data access.
