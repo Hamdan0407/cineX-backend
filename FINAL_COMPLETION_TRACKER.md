@@ -14,7 +14,7 @@ Scope: backend infrastructure and external API resilience, with isolated fronten
 | Observability and secret safety | Verified in application tests; exporter pending operations | Prometheus scrape endpoint test passes; Micrometer tracing bridge creates a trace context. Production Actuator exposes health and Prometheus only. No local OTLP collector was listening on 4317/4318, so remote span export/receipt is not claimed. |
 | Backend tests and build | Passed | `mvnw.cmd -q clean test`: 56 suites, 225 tests, 0 failures/errors/skips. `mvnw.cmd -q -DskipTests package`: exit 0. H2 is used for the backend suite; local Redis responded to PING/PONG. |
 | Frontend tests and build | Passed in isolated worktree | `npm test`: 11 files / 94 tests passed. `npm run build`: passed. `npm run lint`: exit 0, 0 errors and 94 warnings (existing warnings outside changed API-client files). `npm ci` reported 0 known vulnerabilities in the installed frontend dependency set. |
-| Push/deployment | Pending push | Verified changes are to be committed and pushed on phase-only branches. No production deployment or load test is performed. |
+| Push/deployment | Pushed; no deployment | Backend branch `phase1-infrastructure-resilience` pushed at `c57d0738ddb493f1b5dd6f7174d7fbbe4167fefd`. Frontend branch `phase1-frontend-resilience` pushed at `d1e60d26420cdc7f73575dcf2d89ce13a7c23661`. Both are separate from `main`; no production deployment or load test was performed. |
 
 ## Verification evidence
 
@@ -29,7 +29,7 @@ Scope: backend infrastructure and external API resilience, with isolated fronten
 | `npm ci` | Exit 0; package manager reported 0 known vulnerabilities. |
 | PostgreSQL / OTLP endpoint inspection | No local PostgreSQL listener on the default port and no OTLP listener on 4317/4318 were available for service-level validation. Backend Spring integration tests use H2. |
 
-Commit hashes and branch push results are added after final staging review and push. Do not mark acceptance complete based only on implementation.
+Backend and frontend commits were pushed successfully to their phase-specific branches (see above). The final tracker update is committed separately so that the recorded evidence includes the actual pushed commit IDs. Do not mark acceptance complete based only on implementation.
 
 ## Limitations and owner-dependent checks
 
