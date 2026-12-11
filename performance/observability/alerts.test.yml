@@ -1,0 +1,49 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{status="500",uri="/api/movies"}'
+        values: '0 0 0 0 0 100 200 300 400 500 600'
+      - series: 'http_server_requests_seconds_count{status="200",uri="/api/movies"}'
+        values: '0 1000 2000 3000 4000 5000 6000 7000 8000 9000 10000'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: CineXHttp5xxRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: CineX HTTP 5xx rate is above 1%
+
+  - interval: 1m
+    input_series:
+      - series: 'hikaricp_connections_pending{pool="CineX-Phase3-HikariPool"}'
+        values: '1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: CineXDatabasePoolExhausted
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: CineX has threads waiting for database connections
+
+  - interval: 1m
+    input_series:
+      - series: 'jvm_memory_used_bytes{area="heap"}'
+        values: '90 90 90 90 90 90 90 90 90 90 90'
+      - series: 'jvm_memory_max_bytes{area="heap"}'
+        values: '100 100 100 100 100 100 100 100 100 100 100'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: CineXJvmMemoryPressure
+        exp_alerts:
+          - exp_labels:
+              area: heap
+              severity: warning
+            exp_annotations:
+              summary: CineX JVM heap usage exceeds 85%

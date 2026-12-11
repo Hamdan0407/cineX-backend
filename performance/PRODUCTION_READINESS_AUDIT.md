@@ -354,3 +354,43 @@ The first post-tuning 250-VU mixed read stage completed 1,824 iterations and 7,2
 Native PostgreSQL recovery was verified without production data changes: an intentional connection to isolated port 5433 failed with connection-refused exit code 2, followed immediately by a successful connection to local PostgreSQL port 5432 returning `select 1` = `1`. This validates endpoint recovery, but is not a substitute for an in-process pool failover drill.
 
 Phase 3 remains open: mixed p95 is above 300 ms, the 250-VU stage failed its gate, alert firing has not been fault-injected, and Java dependency scanning still needs approved NVD data. Grafana runtime verification remains deferred to deployment.
+
+### Phase 3 JFR, endpoint attribution, and alert fault injection — 2026-12-11
+
+A fresh 180-second JFR recording covered application startup and a 250-VU
+mixed run. It captured 27,369 parallel GC-phase events, 11,752 allocation
+samples, 9,937 thread-park events, 8,140 native samples, and 600 periodic
+thread CPU samples. The JVM reached high user CPU during load, while GC
+pauses were short G1 young-generation pauses; this supports CPU/allocation
+and request-queue contention as the limiting mechanism rather than long GC
+stop-the-world pauses. The recording did not show a dominant Java monitor
+or a single hot controller.
+
+Endpoint isolation at 250 VUs for 20 seconds identified `/api/movies` at
+p95 194.52 ms and `/api/shows/tmdb/...` at p95 877.14 ms, both with 0%
+errors. During the mixed run Hikari exposed 50 maximum connections but 0
+pending borrowers at the observation point; the pool is therefore not the
+primary bottleneck. The aggregate four-route workload amplified Tomcat/JVM
+CPU and serialization contention. The Phase 3 profile now disables inherited
+SQL console logging and Hibernate SQL bind logging so profiling reflects
+production-like logging overhead.
+
+After that change, a repeat 250-VU mixed run completed 5,060 requests with
+0% errors, but p95 remained 4.37 s and p99 7.77 s. The change removed log
+noise but did not solve the CPU/request-queue bottleneck. The earlier 0.56%
+failure rate was not reproduced; the repeat produced zero failed requests,
+so it cannot be attributed to an application status code from the available
+evidence. The most defensible current explanation is transient overload
+connection/read pressure at the client/server boundary, not rate limiting or
+database failure.
+
+Prometheus alert fault injection is now executable via
+`performance/observability/alerts.test.yml`. `promtool test rules` passed
+synthetic 5xx-rate, Hikari pending-connection, and JVM heap-pressure cases,
+including their `for` durations and labels/annotations. This verifies rule
+evaluation without installing Grafana.
+
+OWASP Dependency-Check was retried with `-DautoUpdate=false`; the local NVD
+data store was empty (`NoDataException: No documents exist`). No Java CVE
+clean result is claimed. An approved NVD API key or maintained offline NVD
+database is still required for that gate.
