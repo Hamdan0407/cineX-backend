@@ -90,13 +90,6 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
             return true;
         }
 
-        // Assistant chat is intentionally usable for guests. If a stale Clerk token is
-        // present, do not let token verification prevent the public assistant request.
-        if ("POST".equalsIgnoreCase(method)
-                && (path.equals("/api/ai/chat") || path.equals("/api/ai/feedback"))) {
-            return true;
-        }
-        
         return false;
     }
 
