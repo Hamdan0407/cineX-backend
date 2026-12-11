@@ -9,6 +9,7 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
+import com.bookmyshow.exception.SeatLockUnavailableException;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -187,6 +188,24 @@ class SeatLockServiceRedisIntegrationTest {
         assertNotNull(sessionKeys);
         assertEquals(2, sessionKeys.size());
         assertTrue(sessionKeys.stream().allMatch(key -> key.startsWith("cinex:seat-lock:show:206:seat:")));
+    }
+
+    @Test
+    @DisplayName("Redis outage should fail closed and recover when the healthy endpoint is restored")
+    void redisOutageFailsClosedAndHealthyConnectionRecovers() {
+        LettuceConnectionFactory unavailableFactory = new LettuceConnectionFactory(LOCAL_REDIS_HOST, 6398);
+        unavailableFactory.afterPropertiesSet();
+        StringRedisTemplate unavailableTemplate = new StringRedisTemplate(unavailableFactory);
+        unavailableTemplate.afterPropertiesSet();
+        SeatLockService unavailableService = new SeatLockService(Mockito.mock(SimpMessagingTemplate.class), unavailableTemplate);
+        ReflectionTestUtils.setField(unavailableService, "backend", "redis");
+
+        assertThrows(SeatLockUnavailableException.class,
+                () -> unavailableService.holdSeats(207L, List.of(70L), "outage-user", "outage-session"));
+
+        unavailableFactory.destroy();
+        assertTrue(seatLockService.holdSeats(207L, List.of(70L), "recovered-user", "recovered-session"),
+                "A healthy Redis connection must recover seat locking after an outage");
     }
 
     private static String encode(String value) {

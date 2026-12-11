@@ -268,3 +268,9 @@ JVM, a request to `/api/movies` returned HTTP 200, and the collector debug
 exporter emitted multiple resource batches containing application spans.
 This verifies application-to-collector OTLP delivery locally, but the debug
 exporter is not a durable production trace backend.
+
+The native Redis integration suite was extended with an outage/recovery case.
+Using an intentionally unavailable localhost port, seat acquisition failed
+closed with `SeatLockUnavailableException` and a connection-refused root
+cause; the healthy Memurai endpoint then acquired a seat successfully. The
+focused suite passed all 7 tests with zero failures and zero errors.
