@@ -87,6 +87,29 @@ bottleneck.
 5. Verify the new indexes with PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` on a
    production-like dataset before rollout.
 
+## Phase 2 execution record
+
+- Docker, PostgreSQL client/server, and Redis CLI were not installed on the
+  workstation. PostgreSQL `EXPLAIN ANALYZE`, Redis outage injection, and a real
+  isolated staging environment were therefore not executed.
+- k6 installation was attempted through Windows package managers. `winget` had
+  no matching package and Chocolatey required an elevated shell, so k6 could not
+  be installed in this session.
+- Frontend suite: 11 files and 93 tests passed.
+- Backend package compilation passed with `mvn -DskipTests package`.
+- Focused backend safety tests were started. The local suite exercised concurrent
+  seat-lock behavior and payment replay/idempotency paths; Testcontainers-backed
+  Redis tests could not obtain a Docker environment.
+- No load was sent to the public frontend, public backend, Google Places,
+  MovieGlu, Apify, TMDB, or payment providers.
+- Cold-start root cause: the measured 47.7 seconds is consistent with Render
+  free-tier instance wake-up and application/database initialization, not an API
+  query alone. Cost-effective options are a paid always-on instance, a smaller
+  always-on service for the API, or an approved scheduled warm-up. Paid changes
+  require owner approval.
+
+The isolated staging prerequisites are listed in `performance/staging/README.md`.
+
 ## Readiness conclusion
 
 The measured application bottleneck was fixed and the code is build-verified,
