@@ -346,3 +346,11 @@ error lines; the frontend regression suite separately passed 93 tests across
 11 files and the production build completed successfully. The security and
 regression gates are green for the tested local scope, while the Java CVE
 scan remains externally dependent on NVD data access.
+
+### Phase 3 post-tuning capacity and database recovery — 2026-12-11
+
+The first post-tuning 250-VU mixed read stage completed 1,824 iterations and 7,296 HTTP requests at 223.99 requests/second. HTTP failures were 0.56% (41 failed movie checks); availability, bookable-movies, and showtimes checks remained successful. Latency was p50 154 ms, p95 3.81 s, and p99 5.82 s, so the 1.5-second/3-second stage thresholds failed and the progressive gate correctly stopped before 500 VUs. No 500+ VU capacity claim is made.
+
+Native PostgreSQL recovery was verified without production data changes: an intentional connection to isolated port 5433 failed with connection-refused exit code 2, followed immediately by a successful connection to local PostgreSQL port 5432 returning `select 1` = `1`. This validates endpoint recovery, but is not a substitute for an in-process pool failover drill.
+
+Phase 3 remains open: mixed p95 is above 300 ms, the 250-VU stage failed its gate, alert firing has not been fault-injected, and Java dependency scanning still needs approved NVD data. Grafana runtime verification remains deferred to deployment.
