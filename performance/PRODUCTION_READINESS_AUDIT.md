@@ -262,3 +262,9 @@ This is native observability availability evidence, not a claim that the
 monitoring stack is production-ready. Remaining gaps are an active backend
 scrape during a sustained run, dashboard rendering verification, alert firing
 verification, and an application trace exported through OTLP.
+The missing trace evidence was subsequently closed locally: the official
+OpenTelemetry Java agent 2.34.0 was attached only to the isolated Phase 3
+JVM, a request to `/api/movies` returned HTTP 200, and the collector debug
+exporter emitted multiple resource batches containing application spans.
+This verifies application-to-collector OTLP delivery locally, but the debug
+exporter is not a durable production trace backend.
