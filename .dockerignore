@@ -1,4 +1,8 @@
 target/
+src/test/
+**/.env
+**/.env.*
+!.env.example
 !.mvn/wrapper/maven-wrapper.jar
 !target/*.jar
 *.class
