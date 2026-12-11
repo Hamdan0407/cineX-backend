@@ -13,9 +13,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Value;
 
 /**
  * Production-grade API Rate Limiting Filter for CineX.
@@ -31,8 +35,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final long WINDOW_DURATION_MS = 60_000L; // 1 minute window
     private static final int DEFAULT_LIMIT = 120; // 120 reqs/min for general API
     private static final int TRANSACTIONAL_LIMIT = 20; // 20 reqs/min for checkout/bookings
+    private static final int MAX_BUCKETS = 10_000;
 
     private final Map<String, ClientRequestBucket> buckets = new ConcurrentHashMap<>();
+
+    @Value("${cinex.security.trust-forwarded-headers:false}")
+    private boolean trustForwardedHeaders;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -59,6 +67,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 return existing;
             }
         });
+        if (buckets.size() > MAX_BUCKETS) {
+            evictExpiredBuckets(System.currentTimeMillis());
+        }
 
         long now = System.currentTimeMillis();
         long windowElapsed = now - bucket.windowStartMillis;
@@ -93,13 +104,31 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private String resolveClientKey(HttpServletRequest request, String path) {
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ") && authHeader.length() > 10) {
-            return "user:" + authHeader.substring(7).trim() + ":" + getEndpointCategory(path);
+            return "user:" + sha256(authHeader.substring(7).trim()) + ":" + getEndpointCategory(path);
         }
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty()) {
-            ip = request.getRemoteAddr();
+        String ip = request.getRemoteAddr();
+        if (trustForwardedHeaders) {
+            String forwarded = request.getHeader("X-Forwarded-For");
+            if (forwarded != null && !forwarded.isBlank()) {
+                ip = forwarded.split(",", 2)[0].trim();
+            }
         }
         return "ip:" + ip + ":" + getEndpointCategory(path);
+    }
+
+    private void evictExpiredBuckets(long now) {
+        buckets.entrySet().removeIf(entry -> now - entry.getValue().windowStartMillis >= WINDOW_DURATION_MS);
+    }
+
+    private String sha256(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder result = new StringBuilder(digest.length * 2);
+            for (byte b : digest) result.append(String.format("%02x", b));
+            return result.toString();
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is unavailable", ex);
+        }
     }
 
     private String getEndpointCategory(String path) {
