@@ -33,6 +33,9 @@ public class SecurityConfig {
     @Value("${clerk.issuer:}")
     private String clerkIssuer;
 
+    @Value("${cinex.security.allowed-origins:http://localhost:5173,https://cinextickets.in,https://www.cinextickets.in}")
+    private String allowedOrigins;
+
     @Bean
     public ClerkJwtAuthenticationFilter clerkJwtAuthenticationFilter() {
         return new ClerkJwtAuthenticationFilter(securityErrorResponseHandler);
@@ -46,7 +49,12 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("*"));
+        List<String> origins = List.of(allowedOrigins.split(","))
+                .stream()
+                .map(String::trim)
+                .filter(origin -> !origin.isBlank())
+                .toList();
+        config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

@@ -27,8 +27,10 @@ import java.util.Map;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -103,6 +105,25 @@ class SecurityAuthorizationTest extends ShowInventoryTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").exists())
                 .andExpect(jsonPath("$[0].normalizedName").exists());
+    }
+
+    @Test
+    @DisplayName("Configured CineX origin is allowed by CORS")
+    void configuredOriginIsAllowedByCors() throws Exception {
+        mockMvc.perform(options("/api/movies")
+                        .header("Origin", "https://cinextickets.in")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://cinextickets.in"));
+    }
+
+    @Test
+    @DisplayName("Untrusted origin is not allowed by CORS")
+    void untrustedOriginIsRejectedByCors() throws Exception {
+        mockMvc.perform(options("/api/movies")
+                        .header("Origin", "https://attacker.example")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
     @Test
