@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -37,8 +38,15 @@ public class ShowInventoryService {
     private final ShowRepository showRepository;
     private final ScreenRepository screenRepository;
 
+    @Value("${cinex.inventory.synthetic-enabled:false}")
+    private boolean syntheticInventoryEnabled;
+
     @Transactional
     public void ensureShowsForCatalog(Map<Long, Movie> activeMovies, Map<String, List<Screen>> cityScreens) {
+        if (!syntheticInventoryEnabled) {
+            log.warn("Synthetic CineX inventory is disabled outside development/test profiles");
+            return;
+        }
         if (activeMovies == null || activeMovies.isEmpty()) {
             return;
         }
@@ -63,17 +71,18 @@ public class ShowInventoryService {
 
     @Transactional
     public void ensureShowsForTmdbMovieInCity(Movie movie, String city) {
+        if (!syntheticInventoryEnabled) {
+            log.debug("Synthetic inventory disabled; not generating schedules for {} in {}", movie == null ? null : movie.getTmdbId(), city);
+            return;
+        }
         if (movie == null || movie.getTmdbId() == null || city == null || city.isBlank()) {
             return;
         }
         // Fast path: if upcoming shows already exist for this movie in this city, skip provisioning
-        if (!showRepository.findByTmdbIdAndCity(movie.getTmdbId(), city, LocalDate.now(), null).isEmpty()) {
+        if (showRepository.existsByTmdbIdAndCity(movie.getTmdbId(), city, LocalDate.now())) {
             return;
         }
-        List<Screen> screens = screenRepository.findAll().stream()
-                .filter(screen -> screen.getTheatre() != null
-                        && city.equalsIgnoreCase(screen.getTheatre().getCity()))
-                .toList();
+        List<Screen> screens = screenRepository.findByTheatreCityIgnoreCase(city);
         if (screens.isEmpty()) {
             log.debug("No screens found for city {} when ensuring shows for tmdbId={}", city, movie.getTmdbId());
             return;
@@ -107,7 +116,10 @@ public class ShowInventoryService {
             }
         }
         if (!showsToCreate.isEmpty()) {
-            showRepository.saveAll(showsToCreate);
+            // V6 makes this write idempotent at the database boundary. A concurrent
+            // provisioning request must fail atomically rather than being reported as
+            // successful after the transaction has been marked rollback-only.
+            showRepository.saveAllAndFlush(showsToCreate);
         }
     }
 

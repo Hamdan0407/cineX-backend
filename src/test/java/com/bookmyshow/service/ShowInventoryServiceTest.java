@@ -14,6 +14,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -49,6 +50,7 @@ class ShowInventoryServiceTest {
 
     @BeforeEach
     void setUp() {
+        ReflectionTestUtils.setField(showInventoryService, "syntheticInventoryEnabled", true);
         Theatre theatre = new Theatre();
         theatre.setId(1L);
         theatre.setCity("Chennai");
@@ -70,21 +72,23 @@ class ShowInventoryServiceTest {
     @Test
     @DisplayName("ensureShowsForTmdbMovieInCity creates idempotent show rows for a city screen")
     void ensureShowsForTmdbMovieInCityCreatesShows() {
-        when(screenRepository.findAll()).thenReturn(List.of(screen));
+        when(showRepository.existsByTmdbIdAndCity(anyLong(), anyString(), any(LocalDate.class))).thenReturn(false);
+        when(screenRepository.findByTheatreCityIgnoreCase("Chennai")).thenReturn(List.of(screen));
 
         showInventoryService.ensureShowsForTmdbMovieInCity(movie, "Chennai");
 
-        verify(showRepository, times(1)).saveAll(anyList());
+        verify(showRepository, times(1)).saveAllAndFlush(anyList());
     }
 
     @Test
     @DisplayName("ensureShowsForTmdbMovieInCity skips when city has no screens")
     void ensureShowsForTmdbMovieInCitySkipsWithoutScreens() {
-        when(screenRepository.findAll()).thenReturn(List.of());
+        when(showRepository.existsByTmdbIdAndCity(anyLong(), anyString(), any(LocalDate.class))).thenReturn(false);
+        when(screenRepository.findByTheatreCityIgnoreCase("Chennai")).thenReturn(List.of());
 
         showInventoryService.ensureShowsForTmdbMovieInCity(movie, "Chennai");
 
-        verify(showRepository, never()).saveAll(anyList());
+        verify(showRepository, never()).saveAllAndFlush(anyList());
     }
 
     @Test
@@ -112,13 +116,14 @@ class ShowInventoryServiceTest {
         screen3.setScreenName("Screen 1");
         screen3.setTotalSeats(100);
 
-        when(screenRepository.findAll()).thenReturn(List.of(screen, screen2, screen3));
+        when(showRepository.existsByTmdbIdAndCity(anyLong(), anyString(), any(LocalDate.class))).thenReturn(false);
+        when(screenRepository.findByTheatreCityIgnoreCase("Chennai")).thenReturn(List.of(screen, screen2, screen3));
 
         showInventoryService.ensureShowsForTmdbMovieInCity(movie, "Chennai");
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Show>> savedShowsCaptor = ArgumentCaptor.forClass(List.class);
-        verify(showRepository, times(1)).saveAll(savedShowsCaptor.capture());
+        verify(showRepository, times(1)).saveAllAndFlush(savedShowsCaptor.capture());
         List<Show> savedShows = savedShowsCaptor.getValue();
         assertTrue(savedShows.size() >= ShowInventoryService.SHOW_TIMES.size() * 3);
         assertTrue(savedShows.stream().map(s -> s.getScreen().getId()).distinct().count() >= 2);

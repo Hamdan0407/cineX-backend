@@ -3,6 +3,7 @@ package com.bookmyshow.support;
 import com.bookmyshow.entity.Show;
 import com.bookmyshow.repository.ShowRepository;
 import com.bookmyshow.service.ShowService;
+import com.bookmyshow.service.ShowInventoryService;
 import com.bookmyshow.service.TmdbCatalogSyncService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -34,13 +35,18 @@ public abstract class ShowInventoryTestSupport {
     @Autowired
     protected TmdbCatalogSyncService tmdbCatalogSyncService;
 
+    @Autowired
+    protected ShowInventoryService showInventoryService;
+
     protected void ensureCatalogMovies() {
         tmdbCatalogSyncService.syncAndGetActiveMovies(6);
     }
 
     protected void ensureSampleShowInventory() {
         ensureCatalogMovies();
-        showService.getShowsByTmdbId(SAMPLE_TMDB_ID, SAMPLE_CITY, null);
+        tmdbCatalogSyncService.syncMovieByTmdbId(SAMPLE_TMDB_ID);
+        showInventoryService.ensureShowsForTmdbMovieInCity(
+                tmdbCatalogSyncService.syncMovieByTmdbId(SAMPLE_TMDB_ID), SAMPLE_CITY);
     }
 
     protected Show requireSampleShow() {

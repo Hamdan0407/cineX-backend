@@ -16,6 +16,16 @@ public interface ShowRepository extends JpaRepository<Show, Long> {
     List<Show> findByScreenId(Long screenId);
     Page<Show> findByMovieId(Long movieId, Pageable pageable);
 
+    @Query("""
+            SELECT CASE WHEN COUNT(s) > 0 THEN TRUE ELSE FALSE END
+            FROM Show s JOIN s.movie m JOIN s.screen sc JOIN sc.theatre t
+            WHERE m.tmdbId = :tmdbId AND UPPER(t.city) = UPPER(:city)
+            AND s.showDate >= :fromDate
+            """)
+    boolean existsByTmdbIdAndCity(@Param("tmdbId") Long tmdbId,
+                                  @Param("city") String city,
+                                  @Param("fromDate") LocalDate fromDate);
+
     boolean existsByMovieIdAndScreenIdAndShowDateAndShowTimeAndScreeningLanguage(
             Long movieId, Long screenId, LocalDate showDate, LocalTime showTime, String screeningLanguage);
 

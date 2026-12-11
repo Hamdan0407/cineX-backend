@@ -22,6 +22,7 @@ class ShowServiceTmdbFlowIntegrationTest extends ShowInventoryTestSupport {
     @Test
     @DisplayName("Show lookup by TMDB id provisions inventory for Chennai")
     void showsByTmdbIdReturnsCityShowtimes() throws Exception {
+        ensureSampleShowInventory();
         mockMvc.perform(get("/api/shows/tmdb/{tmdbId}", SAMPLE_TMDB_ID).param("city", SAMPLE_CITY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
@@ -33,9 +34,11 @@ class ShowServiceTmdbFlowIntegrationTest extends ShowInventoryTestSupport {
     }
 
     @Test
-    @DisplayName("On-demand TMDB sync provisions Mumbai showtimes for a catalog movie id")
+    @DisplayName("Show lookup reads existing Mumbai showtimes for a catalog movie id")
     void onDemandSyncCreatesShowsForNewTmdbMovie() throws Exception {
         long jawanTmdbId = 677179L;
+        var movie = tmdbCatalogSyncService.syncMovieByTmdbId(jawanTmdbId);
+        showInventoryService.ensureShowsForTmdbMovieInCity(movie, "Mumbai");
 
         mockMvc.perform(get("/api/shows/tmdb/{tmdbId}", jawanTmdbId).param("city", "Mumbai"))
                 .andExpect(status().isOk())
@@ -57,6 +60,8 @@ class ShowServiceTmdbFlowIntegrationTest extends ShowInventoryTestSupport {
     @Test
     @DisplayName("Show lookup keeps city context and does not default to another city")
     void showLookupDoesNotLeakAnotherCity() throws Exception {
+        var movie = tmdbCatalogSyncService.syncMovieByTmdbId(SAMPLE_TMDB_ID);
+        showInventoryService.ensureShowsForTmdbMovieInCity(movie, "Hyderabad");
         mockMvc.perform(get("/api/shows/tmdb/{tmdbId}", SAMPLE_TMDB_ID).param("city", "Hyderabad"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].city").value("Hyderabad"))

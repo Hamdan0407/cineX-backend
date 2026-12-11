@@ -8,6 +8,7 @@ import java.util.Optional;
 
 public interface TheatreRepository extends JpaRepository<Theatre, Long> {
     List<Theatre> findByCityIgnoreCase(String city);
+    Optional<Theatre> findFirstByCityIgnoreCase(String city);
     Page<Theatre> findByNameContainingIgnoreCaseOrCityIgnoreCaseOrAddressContainingIgnoreCase(String name, String city, String address, Pageable pageable);
     Optional<Theatre> findByNameIgnoreCaseAndCityIgnoreCase(String name, String city);
 }

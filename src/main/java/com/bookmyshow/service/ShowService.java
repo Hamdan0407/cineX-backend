@@ -161,11 +161,8 @@ public class ShowService {
         }
         log.info("Fetching shows for tmdb id {} city={} language={}", tmdbId, resolvedCity, language);
 
-        Movie movie = tmdbCatalogSyncService.syncMovieByTmdbId(tmdbId);
-        if (movie != null && Boolean.TRUE.equals(movie.getCatalogActive())) {
-            showInventoryService.ensureShowsForTmdbMovieInCity(movie, resolvedCity);
-        }
-
+        // Customer GETs are read-only. Synchronization and CineX-managed
+        // inventory provisioning belong to scheduled/admin workflows.
         return toResponses(showRepository.findByTmdbIdAndCity(tmdbId, resolvedCity, LocalDate.now(), blankToNull(language)));
     }
 
@@ -282,10 +279,8 @@ public class ShowService {
             return null;
         }
         String trimmed = city.trim();
-        return theatreRepository.findAll().stream()
+        return theatreRepository.findFirstByCityIgnoreCase(trimmed)
                 .map(theatre -> theatre.getCity())
-                .filter(theatreCity -> theatreCity != null && theatreCity.equalsIgnoreCase(trimmed))
-                .findFirst()
                 .orElse(trimmed);
     }
 

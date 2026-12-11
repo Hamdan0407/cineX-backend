@@ -394,3 +394,50 @@ OWASP Dependency-Check was retried with `-DautoUpdate=false`; the local NVD
 data store was empty (`NoDataException: No documents exist`). No Java CVE
 clean result is claimed. An approved NVD API key or maintained offline NVD
 database is still required for that gate.
+
+### Phase 3 targeted source optimization and comparable load — 2026-12-11
+
+Show inventory now uses a database `exists` query and a city-scoped screen
+repository query instead of hydrating every show and screen for the fast
+path. Customer TMDB showtime GETs no longer synchronize TMDB or provision
+inventory. Synthetic schedules are disabled by default and explicitly enabled
+only by the phase2/phase3 and test profiles. Production therefore cannot
+present generated schedules as provider theatre schedules through this path.
+
+Concurrent provisioning is protected by migration V6's uniqueness key on
+`(movie_id, screen_id, show_date, show_time, screening_language)`. The
+migration safely repoints historical bookings to the canonical duplicate row,
+removes duplicate schedule rows, and then creates the index. Before applying
+it, the isolated database contained 800 duplicate keys; after application it
+contained zero. This reconciliation was performed only against the isolated
+Phase 3 database.
+
+Show city normalization now uses `findFirstByCityIgnoreCase` rather than
+loading every theatre. The targeted inventory and TMDB-flow tests pass after
+being updated to provision synthetic fixtures explicitly instead of through a
+customer GET.
+
+After rebuilding the backend, comparable warm local mixed reads were run for
+15 seconds at each stage against the same populated dataset:
+
+| VUs | Requests | Req/s | p50 | p95 | p99 | Errors |
+|---:|---:|---:|---:|---:|---:|---:|
+| 25 | 1,236 | 77.4 | 14 ms | 313 ms | 639 ms | 0% |
+| 50 | 2,808 | 175.7 |  — | 88 ms | — | 0% |
+| 100 | 5,000 | 312.6 | — | 227 ms | — | 0% |
+| 150 | 7,532 | 473.2 | — | 205 ms | — | 0% |
+| 250 | 11,588 | 719.0 | 28 ms | 309 ms | 753 ms | 0% |
+
+The 250-VU result is a major improvement over the pre-change 250-VU result
+(p95 4.37 s, p99 7.77 s, 0% errors). The improvement is attributable to
+removing synchronization/inventory provisioning from the read path; the
+inventory custom metric was p95 104 ms in the final 250-VU run. The verified
+local supported workload under the strict database-backed p95 target of
+300 ms is 150 VUs / approximately 473 requests per second. At 250 VUs the
+overall p95 is 308.69 ms, just above target, so no higher capacity claim is
+made and 500/1,000 VU stages remain gated.
+
+Full backend regression passed 53 Surefire reports; frontend regression
+passed 93 tests and the production build. Grafana runtime verification remains
+deferred to deployment. Java vulnerability scanning remains unresolved until
+approved OWASP NVD data or an equivalent vulnerability database is available.
