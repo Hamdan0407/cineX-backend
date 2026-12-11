@@ -3,6 +3,8 @@ package com.bookmyshow.config;
 import com.bookmyshow.cache.StatsTrackingCacheManager;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -58,15 +60,19 @@ public class CacheConfig {
                 }
 
                 // Configure Redis serialization and TTLs
-                // Use the serializer's default typing configuration. Supplying a plain
-                // ObjectMapper here writes JSON without the concrete DTO type, causing
-                // cache hits to deserialize as LinkedHashMap after a restart.
-                GenericJackson2JsonRedisSerializer valueSerializer = new GenericJackson2JsonRedisSerializer();
+                // Preserve Java time values and concrete DTO types. Without both,
+                // LocalDate fails during cache writes and cache hits become maps.
+                ObjectMapper redisMapper = new ObjectMapper();
+                redisMapper.registerModule(new JavaTimeModule());
+                redisMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                redisMapper.activateDefaultTyping(LaissezFaireSubTypeValidator.instance,
+                        ObjectMapper.DefaultTyping.NON_FINAL, JsonTypeInfo.As.PROPERTY);
+                GenericJackson2JsonRedisSerializer valueSerializer = new GenericJackson2JsonRedisSerializer(redisMapper);
 
                 RedisCacheConfiguration defaultConfig = RedisCacheConfiguration.defaultCacheConfig()
                         .entryTtl(Duration.ofMinutes(60)) // Default TTL 60 mins
                         // Version the namespace so serializer/DTO changes cannot read legacy values.
-                        .computePrefixWith(cacheName -> "cinex:v2:" + cacheName + "::")
+                        .computePrefixWith(cacheName -> "cinex:v3:" + cacheName + "::")
                         .serializeKeysWith(RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
                         .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(valueSerializer))
                         .disableCachingNullValues();

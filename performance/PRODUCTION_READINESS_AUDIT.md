@@ -165,3 +165,53 @@ not silently weakened or replaced with H2. Frontend tests/builds and backend
 packaging remain build-verified. CineX remains not production-ready pending a
 populated staging dataset, successful progressive load tests, native failure
 injection, complete backend test completion, and verified OTLP/Grafana operation.
+
+## Phase 3 scalability and reliability execution — 2026-12-11
+
+### Root cause of the 92.48% failure run
+
+The original k6 scenario issued four requests per VU once per second. All local
+VUs shared `127.0.0.1`, so 100 VUs generated roughly 400 general API requests
+per second through one client identity. The production-safe `RateLimitFilter`
+allows 120 general requests per client per minute and returned HTTP 429. This
+was a load-model artifact, not a Hikari, Tomcat, Redis, or authentication
+failure. A second independent HTTP 500 was found on `/api/movies`: Redis
+serialization lacked Java-time support for `MovieResponse.releaseDate`. Both
+defects were fixed without weakening normal production limits; the Phase 3
+profile disables the limiter only for isolated local capacity measurement.
+
+### Hardware-scaled data
+
+The workstation has 8 GB RAM and 4 logical CPUs. The requested fixture was not
+safe for this machine, so the isolated database was populated with 200
+additional movies, 50 theatres, 100 screens, 5,000 shows, 10,000 additional
+seats, 1,000 users and 5,000 historical bookings. The reproducible seed is
+`performance/sql/phase3_seed_scaled.sql`; production data was not touched.
+
+### Gated local load results
+
+With the isolated Phase 3 profile and external providers disabled, the read
+scenario passed with 0% HTTP errors at 10, 25, 50 and 100 VUs. Aggregate p95
+latency was 215 ms, 319 ms, 437 ms and 599 ms respectively. At 250 VUs the
+error rate remained 0%, but p95 was 1.44 s. At 500 VUs p95 was 3.30 s and at
+1,000 VUs p95 was 3.18 s. The configured latency threshold failed at 500, so
+5,000 and 10,000 VU stages were not run; no unsupported capacity claim is made.
+
+### Database plan and locking evidence
+
+On the populated scaled dataset, the city/date inventory query completed in
+1.733 ms with `EXPLAIN (ANALYZE, BUFFERS)`. PostgreSQL used the new
+`idx_shows_date_screen` index; the earlier plan used a sequential shows scan and
+completed in 2.423 ms. Added indexes cover lowercase city matching, show
+date/screen and show date/movie access.
+
+Native Memurai locking was verified with an atomic NX/EX operation: the first
+owner acquired the seat lock, the second owner returned 0, TTL was 60 seconds,
+and the owner value remained unchanged. Full HTTP booking concurrency, payment
+idempotency, Redis outage recovery and PostgreSQL outage recovery still require
+a native integration harness with seeded booking/auth fixtures.
+
+Phase 3 is not production-ready. The evidence demonstrates the 100-VU
+correctness gate and identifies a local 250+ VU latency limit, but does not
+support the requested 0.1% error target, 10,000-user capacity, or complete
+booking/payment reliability certification.

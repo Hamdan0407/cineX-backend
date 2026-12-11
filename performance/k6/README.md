@@ -27,3 +27,8 @@ short local smoke test, use `--vus 100 --duration 5s`.
 The script measures public read paths only. Booking/payment tests must use a
 dedicated staging account, test payment provider, and isolated seat inventory;
 they are intentionally not automated against production.
+
+For local capacity work, launch the backend with the isolated `phase3` profile.
+That profile disables only the in-process per-IP limiter because all local k6
+VUs share one loopback address. Production and normal staging profiles keep the
+limiter enabled; rate-limit behavior must be tested separately.

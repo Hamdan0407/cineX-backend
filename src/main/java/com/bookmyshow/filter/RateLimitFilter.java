@@ -42,11 +42,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Value("${cinex.security.trust-forwarded-headers:false}")
     private boolean trustForwardedHeaders;
 
+    @Value("${cinex.security.rate-limit.enabled:true}")
+    private boolean rateLimitEnabled;
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
         String path = request.getRequestURI();
+
+        // Disabled only by the explicitly isolated local Phase 3 capacity profile.
+        // Production defaults remain enabled and are not affected by load testing.
+        if (!rateLimitEnabled) {
+            filterChain.doFilter(request, response);
+            return;
+        }
 
         // Skip rate limiting for internal health checks, swagger documentation, websocket, and h2 console
         if (path.startsWith("/actuator") || path.startsWith("/swagger-ui") 
