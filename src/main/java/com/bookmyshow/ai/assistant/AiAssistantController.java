@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -113,7 +114,9 @@ public class AiAssistantController {
     public static class ChatRequest {
         private UUID conversationId;
         @NotBlank
+        @Size(max = 2000, message = "Message must be 2000 characters or fewer")
         private String message;
+        @Size(max = 80, message = "City must be 80 characters or fewer")
         private String city;
     }
 
@@ -125,6 +128,7 @@ public class AiAssistantController {
         @Min(1)
         @Max(5)
         private int rating;
+        @Size(max = 1000, message = "Comment must be 1000 characters or fewer")
         private String comment;
     }
 }
