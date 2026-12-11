@@ -441,3 +441,48 @@ Full backend regression passed 53 Surefire reports; frontend regression
 passed 93 tests and the production build. Grafana runtime verification remains
 deferred to deployment. Java vulnerability scanning remains unresolved until
 approved OWASP NVD data or an equivalent vulnerability database is available.
+
+### Phase 3 closeout and Phase 4 validation — 2026-12-11
+
+The full backend regression suite was rerun from commit `e5dea0f`: 53 Surefire
+reports, 221 tests, zero failures, zero errors, and zero skipped tests. The
+frontend suite passed 93 tests and the production build completed successfully.
+
+A valid repeat of the mixed workload was run against the isolated Phase 3
+service using explicit k6 CLI concurrency. It produced 7,108 HTTP requests at
+442.99 requests/second, p50 16.23 ms, p95 308.27 ms, p99 464.75 ms, and 0%
+errors. A 20-second repeat produced 6,792 requests at 323.21 requests/second,
+p95 701.16 ms, p99 1.17 s, and 0% errors. The prior 473 requests/second
+result is retained as demonstrated evidence but is not treated as a guaranteed
+sustained capacity figure. The current repeatable local observation is roughly
+323–443 requests/second at 150 VUs; the workstation is the limiting test
+environment.
+
+The anomalous 25-VU p95 of 313 ms is consistent with a small-sample warm-up
+tail: it was only 1,236 requests over 15 seconds and had zero errors, while
+the same service reached 88 ms at 50 VUs and 227 ms at 100 VUs. It is recorded
+as an outlier, not a correctness failure.
+
+The 250-VU ceiling remains 11,588 requests, 719 requests/second, p95 308.69
+ms, p99 752.93 ms, and 0% errors. This is just above the strict 300 ms
+database-backed p95 target, so 250 VUs and higher stages remain unsupported
+on this workstation. Java dependency vulnerability scanning remains an
+outstanding security gate because the local NVD data source was unavailable
+and OSV-Scanner was not installable.
+
+Phase 4 deployment checks were read-only and did not generate load:
+`https://cinex-backend-rhjw.onrender.com/actuator/health` returned HTTP 200
+with database and Redis UP; `/api/movies` returned HTTP 200 with catalogue
+data; and `/actuator/prometheus` returned valid Prometheus exposition. The
+frontend domain `https://cinextickets.in/` returned HTTP 200, and the frontend
+API client targets the Render backend outside localhost. Production settings
+disable synthetic inventory, validate the schema, require Redis for seat
+locks, and hide actuator details. The deployed health payload currently reports
+Razorpay test mode, which is a release blocker for real payments.
+
+Authenticated end-to-end booking with a real Clerk identity, payment webhook
+signature verification, database backup/restore evidence, and mobile device
+UX verification could not be certified from this workspace. Grafana runtime
+verification remains deferred by request. CineX is therefore not declared
+production-ready until those deployment-owner gates and dependency scanning
+are completed.
