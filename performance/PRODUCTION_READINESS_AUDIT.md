@@ -284,3 +284,11 @@ queries returned `up{job="cinex-backend"}=1` and one
 `hikaricp_connections_active` series. Both processes were then stopped
 gracefully. This verifies an active scrape and query path, not just static
 configuration parsing.
+
+### Final local build gates — 2026-12-11
+
+The complete Maven backend suite was rerun against the native local Redis
+endpoint and completed with 53 Surefire reports, with no failure or error
+lines. The frontend production build also completed successfully with
+TypeScript compilation and Vite output (`439.18 kB` JavaScript, `93.70 kB`
+CSS before gzip).
