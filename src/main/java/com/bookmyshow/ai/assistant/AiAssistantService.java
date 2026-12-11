@@ -40,6 +40,7 @@ public class AiAssistantService {
                 assistantTools, null);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AiAssistantService(AiConversationRepository conversationRepository,
                               AiMessageRepository messageRepository,
                               AiFeedbackRepository feedbackRepository,
