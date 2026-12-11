@@ -7,9 +7,11 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
+@ConditionalOnProperty(name = "cinex.security.seed-default-users", havingValue = "true")
 @RequiredArgsConstructor
 @Slf4j
 public class DataInitializer {
@@ -28,7 +30,7 @@ public class DataInitializer {
             admin.setPhone("9999999999");
             admin.setRole("ADMIN");
             userRepository.save(admin);
-            log.info("Default Admin User created: admin@cinex.com / admin123");
+            log.info("Default development admin user created");
         }
 
         if (!userRepository.existsByEmail("user@cinex.com")) {
@@ -39,7 +41,7 @@ public class DataInitializer {
             user.setPhone("8888888888");
             user.setRole("USER");
             userRepository.save(user);
-            log.info("Default Test User created: user@cinex.com / user123");
+            log.info("Default development user created");
         }
 
         log.info("Default users ready. Movie/theatre/show catalogue is managed by CinemaCatalogUpgrade.");
