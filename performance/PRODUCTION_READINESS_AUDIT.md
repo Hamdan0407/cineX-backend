@@ -325,3 +325,17 @@ Prometheus 3.17.0 `promtool` validated the native configuration and all four
 alert rules successfully. This proves syntax and rule-loading readiness; it
 does not prove alert firing under an incident, which still requires a live
 fault-injection run.
+
+### Dependency and security verification — 2026-12-11
+
+The frontend production dependency audit initially reported 8 vulnerabilities
+(7 high, 1 critical). `npm audit fix` followed by an explicit Vitest 5.1.2
+upgrade reduced the complete frontend audit to 0 vulnerabilities. The
+frontend suite passed 93 tests across 11 files, and the production build
+passed after the dependency changes.
+
+The Spring dependency graph was generated successfully with Maven. OWASP
+Dependency-Check could not complete because the NVD service rejected the
+request without an API key; no vulnerability result is claimed for the Java
+graph. A deployment security gate must rerun it with an approved NVD API key
+or an up-to-date offline database.
