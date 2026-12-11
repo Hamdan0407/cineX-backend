@@ -27,7 +27,7 @@ public class SecurityHardeningTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
-                .andExpect(header().string("X-XSS-Protection", "1; mode=block"))
+                .andExpect(header().string("X-XSS-Protection", "0"))
                 .andExpect(header().exists("Strict-Transport-Security"))
                 .andExpect(header().exists("Content-Security-Policy"))
                 .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"));
