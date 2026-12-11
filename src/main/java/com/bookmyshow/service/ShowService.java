@@ -169,6 +169,7 @@ public class ShowService {
         return toResponses(showRepository.findByTmdbIdAndCity(tmdbId, resolvedCity, LocalDate.now(), blankToNull(language)));
     }
 
+    @Cacheable(value = "shows", key = "'availability_' + #city + '_' + #language")
     public CityShowAvailabilityResponse getCityAvailability(String city, String language) {
         String resolvedCity = resolveCity(city);
         if (resolvedCity == null) {
@@ -191,6 +192,7 @@ public class ShowService {
         return response;
     }
 
+    @Cacheable(value = "shows", key = "'bookable_' + #city + '_' + #language")
     public List<BookableMovieResponse> getBookableMovies(String city, String language) {
         String resolvedCity = resolveCity(city);
         if (resolvedCity == null) {
