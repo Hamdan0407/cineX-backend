@@ -58,13 +58,15 @@ public class CacheConfig {
                 }
 
                 // Configure Redis serialization and TTLs
-                ObjectMapper redisMapper = new ObjectMapper();
-                redisMapper.registerModule(new JavaTimeModule());
-                redisMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-                GenericJackson2JsonRedisSerializer valueSerializer = new GenericJackson2JsonRedisSerializer(redisMapper);
+                // Use the serializer's default typing configuration. Supplying a plain
+                // ObjectMapper here writes JSON without the concrete DTO type, causing
+                // cache hits to deserialize as LinkedHashMap after a restart.
+                GenericJackson2JsonRedisSerializer valueSerializer = new GenericJackson2JsonRedisSerializer();
 
                 RedisCacheConfiguration defaultConfig = RedisCacheConfiguration.defaultCacheConfig()
                         .entryTtl(Duration.ofMinutes(60)) // Default TTL 60 mins
+                        // Version the namespace so serializer/DTO changes cannot read legacy values.
+                        .computePrefixWith(cacheName -> "cinex:v2:" + cacheName + "::")
                         .serializeKeysWith(RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
                         .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(valueSerializer))
                         .disableCachingNullValues();

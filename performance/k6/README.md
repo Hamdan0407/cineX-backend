@@ -14,10 +14,14 @@ K6_TMDB_ID=<staging movie id>
 Examples:
 
 ```bash
-k6 run -e K6_PROFILE=100 performance/k6/cinex.js
-k6 run -e K6_PROFILE=1000 performance/k6/cinex.js
-k6 run -e K6_PROFILE=5000 performance/k6/cinex.js
-k6 run -e K6_PROFILE=10000 performance/k6/cinex.js
+k6 run --vus 100 --duration 2m performance/k6/cinex.js
+k6 run --vus 1000 --duration 2m performance/k6/cinex.js
+k6 run --vus 5000 --duration 2m performance/k6/cinex.js
+k6 run --vus 10000 --duration 2m performance/k6/cinex.js
+
+The `--vus` flag is intentional: it overrides the scenario deterministically
+and avoids collisions with machine-level `K6_*` environment variables. For a
+short local smoke test, use `--vus 100 --duration 5s`.
 ```
 
 The script measures public read paths only. Booking/payment tests must use a

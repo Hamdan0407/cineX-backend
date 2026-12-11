@@ -31,6 +31,7 @@ public class DatabaseSchemaPatch {
         }
         patchSeatLayoutColumns();
         patchScreenLayoutColumns();
+        patchPerformanceIndexes();
     }
 
     private void patchSeatLayoutColumns() {
@@ -51,6 +52,22 @@ public class DatabaseSchemaPatch {
             log.info("Verified screens.layout_profile column");
         } catch (Exception ex) {
             log.warn("Could not patch screens.layout_profile column: {}", ex.getMessage());
+        }
+    }
+
+    private void patchPerformanceIndexes() {
+        String[] indexes = {
+                "CREATE INDEX IF NOT EXISTS idx_shows_date_language ON shows (show_date, screening_language)",
+                "CREATE INDEX IF NOT EXISTS idx_shows_movie_date ON shows (movie_id, show_date)",
+                "CREATE INDEX IF NOT EXISTS idx_screens_theatre ON screens (theatre_id)",
+                "CREATE INDEX IF NOT EXISTS idx_theatres_city ON theatres (city)",
+                "CREATE INDEX IF NOT EXISTS idx_movies_catalog_tmdb ON movies (catalog_active, tmdb_id)"
+        };
+        try {
+            for (String index : indexes) jdbcTemplate.execute(index);
+            log.info("Verified CineX performance indexes");
+        } catch (Exception ex) {
+            log.warn("Could not patch performance indexes: {}", ex.getMessage());
         }
     }
 }

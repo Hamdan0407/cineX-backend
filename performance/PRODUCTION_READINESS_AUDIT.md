@@ -116,3 +116,52 @@ The measured application bottleneck was fixed and the code is build-verified,
 but CineX is **not certified production-ready by this audit**. Staging load,
 failure-injection, PostgreSQL query plans, and operational dashboards still need
 evidence before a 9/10 or production-readiness claim is justified.
+
+## Phase 2 native Windows execution update — 2026-12-11
+
+The Docker-free run used the existing native services:
+
+- PostgreSQL 18.1 service `postgresql-x64-18`, with isolated database
+  `cinex_phase2_test`.
+- Memurai 4.1.2 on `localhost:6379`, using Redis logical database 15 for the
+  phase probe. `PING` and set/get succeeded.
+- Spring Boot `phase2` profile on `localhost:8081`, with external provider and
+  payment credentials intentionally blank.
+- Official standalone k6 v2.4.0 Windows binary under the repository's local
+  `.tools` directory.
+
+Flyway validated and applied all four migrations on the isolated database.
+The startup schema patch verified the five performance indexes. PostgreSQL
+`EXPLAIN (ANALYZE, BUFFERS)` completed successfully for the city/date/catalog
+join at 0.605 ms on the empty local dataset; this is a smoke result, not a
+production-like benchmark because the isolated database has no show inventory.
+
+The local API was verified after fixing a Redis serialization defect. A legacy
+cache entry could deserialize as `LinkedHashMap`; Redis cache keys now use a
+versioned `cinex:v2` namespace and the default typed serializer. The availability
+endpoint returned 200 consistently on repeated requests after the fix.
+
+Observed local read timings for the empty inventory endpoint were approximately
+439 ms on the first request and 11–21 ms on subsequent warm requests. These
+figures exclude Render cold-start behavior and are not representative of a
+populated production database.
+
+A 100-VU, 5-second k6 smoke run against `localhost:8081` completed 326
+iterations, with HTTP p95 642 ms and p99 948 ms, but a 92.48% error rate during
+the run. The errors were generated while the service was under a short burst and
+the run did not meet the success threshold; therefore no 1,000/5,000/10,000-VU
+claim is made. The test stayed local and did not call external providers.
+
+Prometheus scrape configuration, Grafana starter dashboard, alert rules for
+latency/5xx/database-pool/heap pressure, and a local OTLP collector configuration
+are now included under `performance/observability`. A collector binary and
+end-to-end trace export were not verified in this run, so distributed tracing
+remains an open item.
+
+The full backend test suite was not completed within the bounded local run.
+Native PostgreSQL/Memurai startup and focused safety tests were exercised, while
+the existing Testcontainers-specific Redis test still requires Docker and was
+not silently weakened or replaced with H2. Frontend tests/builds and backend
+packaging remain build-verified. CineX remains not production-ready pending a
+populated staging dataset, successful progressive load tests, native failure
+injection, complete backend test completion, and verified OTLP/Grafana operation.

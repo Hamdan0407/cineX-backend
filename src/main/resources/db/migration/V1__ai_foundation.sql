@@ -1,5 +1,7 @@
-# AI & Infrastructure Foundation (Phase 1)
-CREATE EXTENSION IF NOT EXISTS vector;
+-- AI & Infrastructure Foundation (Phase 1)
+-- Embeddings use PostgreSQL arrays so this migration works on standard
+-- PostgreSQL installations. A pgvector-specific migration can be added when
+-- the extension is explicitly provisioned.
 
 -- 1. Recommendation Engine tables
 CREATE TABLE IF NOT EXISTS user_interactions (
@@ -27,7 +29,7 @@ CREATE TABLE IF NOT EXISTS movie_embeddings (
     id BIGSERIAL PRIMARY KEY,
     movie_id BIGINT,
     tmdb_id BIGINT NOT NULL UNIQUE,
-    embedding vector(768) NOT NULL,
+    embedding DOUBLE PRECISION[] NOT NULL,
     metadata_hash VARCHAR(64),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
@@ -74,7 +76,7 @@ CREATE TABLE IF NOT EXISTS ai_knowledge_documents (
     source_id VARCHAR(120),
     content TEXT NOT NULL,
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-    embedding vector(768) NOT NULL,
+    embedding DOUBLE PRECISION[] NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 

@@ -5,7 +5,7 @@ import { Trend, Rate } from "k6/metrics";
 const base = (__ENV.K6_BASE_URL || "").replace(/\/$/, "");
 const city = __ENV.K6_CITY || "Chennai";
 const tmdbId = __ENV.K6_TMDB_ID || "550";
-const profile = Number(__ENV.K6_PROFILE || 100);
+const profile = Number(__ENV.CINEX_PROFILE || 100);
 const inventory = new Trend("cinex_inventory_duration", true);
 const failures = new Rate("cinex_read_failures");
 

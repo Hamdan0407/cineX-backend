@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS search_outbox_events (
-    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    id BIGSERIAL PRIMARY KEY,
     event_type VARCHAR(255) NOT NULL,
     movie_id BIGINT NOT NULL,
     payload VARCHAR(20000) NOT NULL,

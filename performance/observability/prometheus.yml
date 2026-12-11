@@ -4,4 +4,8 @@ scrape_configs:
   - job_name: cinex-backend
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ["cinex-backend:8080"]
+      - targets: ["localhost:8081"]
+    scheme: http
+
+rule_files:
+  - alerts.yml
