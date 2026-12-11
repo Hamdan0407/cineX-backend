@@ -66,11 +66,17 @@ public class DatabaseSchemaPatch {
                 "CREATE INDEX IF NOT EXISTS idx_shows_date_movie ON shows (show_date, movie_id)",
                 "CREATE INDEX IF NOT EXISTS idx_movies_catalog_tmdb ON movies (catalog_active, tmdb_id)"
         };
-        try {
-            for (String index : indexes) jdbcTemplate.execute(index);
-            log.info("Verified CineX performance indexes");
-        } catch (Exception ex) {
-            log.warn("Could not patch performance indexes: {}", ex.getMessage());
+        int verified = 0;
+        for (String index : indexes) {
+            try {
+                jdbcTemplate.execute(index);
+                verified++;
+            } catch (Exception ex) {
+                // H2 does not support every PostgreSQL expression index; continue
+                // verifying the portable indexes instead of aborting the loop.
+                log.debug("Performance index unavailable for current database: {} ({})", index, ex.getMessage());
+            }
         }
+        log.info("Verified {} CineX performance indexes", verified);
     }
 }

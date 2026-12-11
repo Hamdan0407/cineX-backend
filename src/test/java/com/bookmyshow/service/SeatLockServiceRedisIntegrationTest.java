@@ -60,8 +60,8 @@ class SeatLockServiceRedisIntegrationTest {
     }
 
     private RedisEndpoint resolveRedisEndpoint() {
-        if (DockerClientFactory.instance().isDockerAvailable()) {
-            try {
+        try {
+            if (DockerClientFactory.instance().isDockerAvailable()) {
                 if (testContainer == null) {
                     testContainer = new GenericContainer<>(REDIS_IMAGE).withExposedPorts(6379);
                 }
@@ -69,9 +69,9 @@ class SeatLockServiceRedisIntegrationTest {
                     testContainer.start();
                 }
                 return new RedisEndpoint(testContainer.getHost(), testContainer.getMappedPort(6379), false);
-            } catch (RuntimeException ignored) {
-                // Fall through to localhost when Testcontainers cannot start a container.
             }
+        } catch (RuntimeException ignored) {
+            // Docker is optional for local execution; use the native Redis/Memurai fallback.
         }
         return pingLocalRedis() ? new RedisEndpoint(LOCAL_REDIS_HOST, LOCAL_REDIS_PORT, true) : null;
     }

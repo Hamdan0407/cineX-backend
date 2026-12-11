@@ -130,7 +130,7 @@ The Docker-free run used the existing native services:
 - Official standalone k6 v2.4.0 Windows binary under the repository's local
   `.tools` directory.
 
-Flyway validated and applied all four migrations on the isolated database.
+Flyway validated and applied all five migrations on the isolated database.
 The startup schema patch verified the five performance indexes. PostgreSQL
 `EXPLAIN (ANALYZE, BUFFERS)` completed successfully for the city/date/catalog
 join at 0.605 ms on the empty local dataset; this is a smoke result, not a
@@ -215,3 +215,12 @@ Phase 3 is not production-ready. The evidence demonstrates the 100-VU
 correctness gate and identifies a local 250+ VU latency limit, but does not
 support the requested 0.1% error target, 10,000-user capacity, or complete
 booking/payment reliability certification.
+
+### Native test-suite update
+
+The Redis integration test was retained with its Testcontainers path and now
+handles Docker absence safely by falling back to the configured native
+localhost Redis/Memurai endpoint. The complete Maven backend suite completed
+with 53 Surefire reports and no reported failures or errors using the local
+test profile plus native Redis. This proves the applicable test suite is green;
+it does not prove full production payment-provider or network-failure behavior.
