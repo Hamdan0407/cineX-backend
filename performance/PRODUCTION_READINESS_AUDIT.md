@@ -486,3 +486,46 @@ UX verification could not be certified from this workspace. Grafana runtime
 verification remains deferred by request. CineX is therefore not declared
 production-ready until those deployment-owner gates and dependency scanning
 are completed.
+
+### Phase 4 final validation — 2026-12-11
+
+Owner-independent validation completed:
+
+- OSV batch checks were run against the Maven dependency graph using the live
+  OSV vulnerability database. PostgreSQL JDBC was upgraded from 42.7.5 to
+  42.7.15, and Spring Boot from 3.4.5 to 3.5.16 to address confirmed advisory
+  ranges. Post-upgrade targeted checks returned zero matching advisories.
+  Frontend `npm audit --json` returned zero vulnerabilities across 343
+  dependencies.
+- PostgreSQL backup and restore completed locally. `cinex_phase2_test` was
+  dumped in custom format, restored into isolated `cinex_phase4_restore`, and
+  verified with restored counts of 206 movies, 4,200 shows, and 5,000 bookings.
+- Frontend ESLint exits successfully with zero errors. 94 existing
+  compatibility/compiler diagnostics remain warnings and are explicitly visible
+  rather than suppressed; the frontend test suite passes 93 tests and the
+  production build passes.
+- Playwright mobile emulation completed for iPhone 13 and Pixel 5 against the
+  deployed frontend. Screenshots showed responsive two-column city selection,
+  stacked movie cards, mobile navigation, and no observed horizontal overflow.
+- Backend auth/authorization, booking ownership, JWT rejection, seat locking,
+  duplicate-booking prevention, payment signature validation and idempotency
+  tests are included in the final backend regression suite: 221 tests passed.
+
+Remaining owner-dependent release checklist:
+
+1. Provide a real Clerk staging identity and verify sign-in, role boundaries,
+   authenticated booking, and user-owned booking retrieval in the deployed UI.
+2. Provide Razorpay test credentials and webhook secret; verify valid signature,
+   invalid signature, replayed event, duplicate payment ID, and webhook retry
+   behavior against the deployed service.
+3. Provide deployment-provider backup/restore evidence for production
+   PostgreSQL and confirm restore-point objectives.
+4. Replace deployed Razorpay test-mode configuration before commercial
+   payments are enabled, and confirm secrets are injected only through the
+   deployment secret store.
+
+Commercial production readiness is not certified. The verified state supports
+a demo/staging release with test payments and local regression evidence.
+Commercial release remains blocked by the owner-dependent Clerk, Razorpay,
+production backup/restore, and secret-rotation checks above. Grafana runtime
+verification remains deferred by request.
