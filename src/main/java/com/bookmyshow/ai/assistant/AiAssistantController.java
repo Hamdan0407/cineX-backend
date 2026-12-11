@@ -39,8 +39,9 @@ public class AiAssistantController {
             @Valid @RequestBody ChatRequest request,
             Authentication authentication) {
         Long userId = extractUserId(authentication);
+        String clerkUserId = extractClerkUserId(authentication);
         return ResponseEntity.ok(assistantService.chat(
-                userId, request.getConversationId(), request.getMessage(), request.getCity()));
+                userId, clerkUserId, request.getConversationId(), request.getMessage(), request.getCity()));
     }
 
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -48,9 +49,10 @@ public class AiAssistantController {
             @Valid @RequestBody ChatRequest request,
             Authentication authentication) {
         Long userId = extractUserId(authentication);
+        String clerkUserId = extractClerkUserId(authentication);
         SseEmitter emitter = new SseEmitter(30_000L);
         AiAssistantService.ChatResponse response = assistantService.chat(
-                userId, request.getConversationId(), request.getMessage(), request.getCity());
+                userId, clerkUserId, request.getConversationId(), request.getMessage(), request.getCity());
         try {
             emitter.send(SseEmitter.event()
                     .name("message")
@@ -97,6 +99,14 @@ public class AiAssistantController {
         } catch (NumberFormatException ex) {
             return null;
         }
+    }
+
+    private String extractClerkUserId(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getPrincipal())) {
+            return null;
+        }
+        return authentication.getName();
     }
 
     @Data

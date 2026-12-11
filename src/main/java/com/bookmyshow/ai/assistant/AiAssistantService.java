@@ -11,6 +11,8 @@ import com.bookmyshow.ai.tools.BookingAssistantTools;
 import com.bookmyshow.dto.ShowResponse;
 import com.bookmyshow.dto.BookableMovieResponse;
 import com.bookmyshow.entity.Movie;
+import com.bookmyshow.dto.BookingResponse;
+import com.bookmyshow.service.BookingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +22,6 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class AiAssistantService {
 
     private final AiConversationRepository conversationRepository;
@@ -28,8 +29,32 @@ public class AiAssistantService {
     private final AiFeedbackRepository feedbackRepository;
     private final KnowledgeBaseService knowledgeBaseService;
     private final BookingAssistantTools assistantTools;
+    private final BookingService bookingService;
 
-    public ChatResponse chat(Long userId, UUID conversationId, String userMessage, String city) {
+    public AiAssistantService(AiConversationRepository conversationRepository,
+                              AiMessageRepository messageRepository,
+                              AiFeedbackRepository feedbackRepository,
+                              KnowledgeBaseService knowledgeBaseService,
+                              BookingAssistantTools assistantTools) {
+        this(conversationRepository, messageRepository, feedbackRepository, knowledgeBaseService,
+                assistantTools, null);
+    }
+
+    public AiAssistantService(AiConversationRepository conversationRepository,
+                              AiMessageRepository messageRepository,
+                              AiFeedbackRepository feedbackRepository,
+                              KnowledgeBaseService knowledgeBaseService,
+                              BookingAssistantTools assistantTools,
+                              BookingService bookingService) {
+        this.conversationRepository = conversationRepository;
+        this.messageRepository = messageRepository;
+        this.feedbackRepository = feedbackRepository;
+        this.knowledgeBaseService = knowledgeBaseService;
+        this.assistantTools = assistantTools;
+        this.bookingService = bookingService;
+    }
+
+    public ChatResponse chat(Long userId, String clerkUserId, UUID conversationId, String userMessage, String city) {
         AiConversation conversation = resolveConversation(userId, conversationId, userMessage);
 
         AiMessage userMsg = new AiMessage();
@@ -38,7 +63,7 @@ public class AiAssistantService {
         userMsg.setContent(userMessage);
         messageRepository.save(userMsg);
 
-        String reply = generateGroundedReply(userMessage, city);
+        String reply = generateGroundedReply(userMessage, city, clerkUserId);
 
         AiMessage assistantMsg = new AiMessage();
         assistantMsg.setConversationId(conversation.getId());
@@ -50,6 +75,10 @@ public class AiAssistantService {
         conversationRepository.save(conversation);
 
         return new ChatResponse(conversation.getId(), savedReply.getId(), reply);
+    }
+
+    public ChatResponse chat(Long userId, UUID conversationId, String userMessage, String city) {
+        return chat(userId, null, conversationId, userMessage, city);
     }
 
     public List<AiConversation> listConversations(Long userId) {
@@ -91,13 +120,17 @@ public class AiAssistantService {
         return conversationRepository.save(conv);
     }
 
-    private String generateGroundedReply(String query, String city) {
+    private String generateGroundedReply(String query, String city, String clerkUserId) {
+        String lower = query == null ? "" : query.toLowerCase();
+        if (lower.contains("cancel") || lower.contains("cancellation")) {
+            return handleCancellationRequest(query, lower, clerkUserId);
+        }
+
         String policyContext = knowledgeBaseService.retrieveRelevantContext(query);
         if (!policyContext.isEmpty()) {
             return policyContext;
         }
 
-        String lower = query == null ? "" : query.toLowerCase();
         if (lower.contains("recommend") || lower.contains("watch") || lower.contains("tonight")
                 || lower.contains("playing") || lower.contains("showing")) {
             if (city == null || city.isBlank()) {
@@ -146,6 +179,51 @@ public class AiAssistantService {
         }
 
         return "I can help you find movies, check live showtimes and seat availability, or answer CineX cancellation and refund questions.";
+    }
+
+    private String handleCancellationRequest(String query, String lower, String clerkUserId) {
+        if (clerkUserId == null || clerkUserId.isBlank() || bookingService == null) {
+            return "Please sign in first so I can securely find and cancel your booking.";
+        }
+
+        java.util.regex.Matcher confirmation = java.util.regex.Pattern
+                .compile("(?:confirm\\s+)?cancel(?:\\s+(?:booking|ticket))?\\s+(?:#|id\\s*)?(\\d+)")
+                .matcher(lower.trim());
+        if (confirmation.matches() && lower.startsWith("confirm")) {
+            Long bookingId = Long.valueOf(confirmation.group(1));
+            BookingResponse booking;
+            try {
+                booking = bookingService.getBooking(bookingId);
+            } catch (RuntimeException ex) {
+                return "I couldn’t find that booking. Please check the booking ID and try again.";
+            }
+            if (!clerkUserId.equals(booking.getClerkUserId())) {
+                return "I can only cancel bookings belonging to your CineX account.";
+            }
+            try {
+                bookingService.cancelBooking(bookingId);
+                return String.format("Booking #%d has been cancelled. The eligible refund will follow CineX’s refund policy.", bookingId);
+            } catch (RuntimeException ex) {
+                return "I couldn’t cancel that booking because it is no longer eligible for cancellation.";
+            }
+        }
+
+        List<BookingResponse> bookings = bookingService.getBookingsByClerkUserId(clerkUserId).stream()
+                .filter(booking -> !"CANCELLED".equalsIgnoreCase(booking.getBookingStatus())
+                        && !"CANCELLED".equalsIgnoreCase(booking.getStatus()))
+                .limit(5)
+                .toList();
+        if (bookings.isEmpty()) {
+            return "I couldn’t find an active booking on your CineX account.";
+        }
+        String options = bookings.stream()
+                .map(booking -> String.format("#%d — %s at %s (%s)", booking.getBookingId(),
+                        booking.getMovieTitle() != null ? booking.getMovieTitle() : "Movie",
+                        booking.getShowTime() != null ? booking.getShowTime() : "scheduled time",
+                        booking.getBookingStatus() != null ? booking.getBookingStatus() : "BOOKED"))
+                .collect(java.util.stream.Collectors.joining("\n"));
+        return "I found these active bookings:\n" + options
+                + "\n\nReply `confirm cancel <booking-id>` to cancel one. Tickets can be cancelled up to 2 hours before showtime for a 75% refund.";
     }
 
     public record ChatResponse(UUID conversationId, Long messageId, String reply) {
