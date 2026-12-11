@@ -29,8 +29,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
@@ -195,7 +198,17 @@ public class ShowService {
         }
         LocalDate today = LocalDate.now();
         String resolvedLanguage = blankToNull(language);
-        List<Movie> movies = showRepository.findDistinctMoviesByCity(resolvedCity, today, resolvedLanguage);
+        List<Show> cityShows = showRepository.findByCity(resolvedCity, today, resolvedLanguage);
+        Map<Long, List<Show>> showsByTmdbId = cityShows.stream()
+                .filter(show -> show.getMovie() != null && show.getMovie().getTmdbId() != null)
+                .collect(Collectors.groupingBy(show -> show.getMovie().getTmdbId(), LinkedHashMap::new, Collectors.toList()));
+        List<Movie> movies = cityShows.stream()
+                .map(Show::getMovie)
+                .filter(Objects::nonNull)
+                .filter(movie -> movie.getTmdbId() != null)
+                .collect(Collectors.collectingAndThen(
+                        Collectors.toMap(Movie::getTmdbId, movie -> movie, (first, ignored) -> first, LinkedHashMap::new),
+                        map -> new ArrayList<>(map.values())));
         return movies.stream().map(movie -> {
             BookableMovieResponse dto = new BookableMovieResponse();
             dto.setBackendMovieId(movie.getId());
@@ -207,16 +220,15 @@ public class ShowService {
             dto.setPosterPath(movie.getPosterPath());
             dto.setBackdropPath(movie.getPosterPath());
             if (movie.getTmdbId() != null) {
-                List<Show> cityShows = showRepository.findByTmdbIdAndCity(
-                        movie.getTmdbId(), resolvedCity, today, null);
-                List<String> langs = cityShows.stream()
+                List<Show> movieShows = showsByTmdbId.getOrDefault(movie.getTmdbId(), List.of());
+                List<String> langs = movieShows.stream()
                         .map(Show::getScreeningLanguage)
                         .filter(lang -> lang != null && !lang.isBlank())
                         .distinct()
                         .sorted()
                         .collect(Collectors.toList());
                 dto.setScreeningLanguages(langs);
-                dto.setFormats(extractPresentationFormats(cityShows));
+                dto.setFormats(extractPresentationFormats(movieShows));
             } else {
                 dto.setScreeningLanguages(List.of());
                 dto.setFormats(List.of("2D"));

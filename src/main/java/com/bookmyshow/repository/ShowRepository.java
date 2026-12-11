@@ -56,6 +56,22 @@ public interface ShowRepository extends JpaRepository<Show, Long> {
             @Param("language") String language);
 
     @Query("""
+            SELECT s FROM Show s
+            JOIN FETCH s.screen sc
+            JOIN FETCH sc.theatre t
+            JOIN FETCH s.movie m
+            WHERE t.city = :city
+            AND s.showDate >= :fromDate
+            AND m.catalogActive = TRUE
+            AND (:language IS NULL OR s.screeningLanguage = :language)
+            ORDER BY s.showDate ASC, s.showTime ASC
+            """)
+    List<Show> findByCity(
+            @Param("city") String city,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("language") String language);
+
+    @Query("""
             SELECT DISTINCT m.tmdbId FROM Show s
             JOIN s.movie m
             JOIN s.screen sc
