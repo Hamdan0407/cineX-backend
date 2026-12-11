@@ -36,8 +36,8 @@ public class CineXHealthIndicator implements HealthIndicator {
             details.put("totalBookingsRecorded", bookingCount);
             dbHealthy = true;
         } catch (Exception e) {
-            log.error("HealthCheck failed for Database: {}", e.getMessage());
-            details.put("database", "DOWN (" + e.getMessage() + ")");
+            log.error("HealthCheck failed for Database ({})", e.getClass().getSimpleName());
+            details.put("database", "DOWN");
         }
 
         RedisConnectionFactory connectionFactory = redisConnectionFactoryProvider.getIfAvailable();
@@ -50,8 +50,8 @@ public class CineXHealthIndicator implements HealthIndicator {
                     details.put("redisCache", "DEGRADED (" + pong + ")");
                 }
             } catch (Exception e) {
-                log.warn("HealthCheck indicates Redis Cache is offline: {}", e.getMessage());
-                details.put("redisCache", "DOWN (Fallback to Embedded ConcurrentMap active)");
+                log.warn("HealthCheck indicates Redis is offline ({})", e.getClass().getSimpleName());
+                details.put("redisCache", "DOWN");
             }
         } else {
             details.put("redisCache", "EMBEDDED (ConcurrentMap active)");

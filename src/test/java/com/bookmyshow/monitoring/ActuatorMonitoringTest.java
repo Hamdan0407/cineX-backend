@@ -8,7 +8,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -22,6 +26,9 @@ public class ActuatorMonitoringTest {
 
     @Autowired
     private CineXMetricsService metricsService;
+
+    @Autowired
+    private Tracer tracer;
 
     @Test
     @DisplayName("Verify /actuator/health returns UP with Custom Health Details")
@@ -53,5 +60,17 @@ public class ActuatorMonitoringTest {
         mockMvc.perform(get("/actuator/prometheus"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("cinex_bookings_attempts_total")));
+    }
+
+    @Test
+    @DisplayName("Verify OpenTelemetry bridge can create a correlated trace span")
+    void testTracingBridgeCreatesTraceContext() {
+        Span span = tracer.nextSpan().name("phase1-tracing-verification").start();
+        try (Tracer.SpanInScope ignored = tracer.withSpan(span)) {
+            assertNotNull(span.context().traceId());
+            assertFalse(span.context().traceId().isBlank());
+        } finally {
+            span.end();
+        }
     }
 }

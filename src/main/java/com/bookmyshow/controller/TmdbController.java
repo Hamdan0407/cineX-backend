@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.bookmyshow.config.TmdbProperties;
+import com.bookmyshow.config.ExternalApiRestClientFactory;
 import com.bookmyshow.service.TmdbMovieDetailsService;
 import com.bookmyshow.service.TmdbNowPlayingService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -43,10 +44,7 @@ public class TmdbController {
     private final TmdbNowPlayingService tmdbNowPlayingService;
     private final TmdbMovieDetailsService tmdbMovieDetailsService;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final RestClient restClient = RestClient.builder()
-            .defaultHeader("User-Agent", "CineX/1.0")
-            .defaultHeader("Accept", "application/json")
-            .build();
+    private final ExternalApiRestClientFactory externalApiRestClientFactory;
 
     @Cacheable(value = "tmdbNowPlaying", key = "'all'")
     @GetMapping(value = "/now_playing", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -108,7 +106,7 @@ public class TmdbController {
             String url = UriComponentsBuilder.fromHttpUrl(tmdbProperties.getBaseUrl() + "/movie/" + tmdbId + "/videos")
                     .queryParam("api_key", tmdbProperties.getApiKey())
                     .toUriString();
-            String body = restClient.get().uri(url).retrieve().body(String.class);
+            String body = externalApiRestClientFactory.create().get().uri(url).retrieve().body(String.class);
             JsonNode results = objectMapper.readTree(body).path("results");
             JsonNode best = null;
             for (JsonNode node : results) {
@@ -207,7 +205,7 @@ public class TmdbController {
         for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
             try {
                 log.debug("TMDB [{}] attempt {}", tag, attempt);
-                String body = restClient.get()
+                String body = externalApiRestClientFactory.create().get()
                         .uri(url)
                         .retrieve()
                         .body(String.class);
@@ -219,7 +217,7 @@ public class TmdbController {
                     return results;
                 }
             } catch (RestClientException ex) {
-                log.warn("TMDB [{}] attempt {} failed: {}", tag, attempt, ex.getMessage());
+                log.warn("TMDB [{}] attempt {} failed ({})", tag, attempt, ex.getClass().getSimpleName());
                 if (attempt < MAX_RETRIES) {
                     try {
                         Thread.sleep(300L * attempt);

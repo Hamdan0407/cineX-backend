@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import com.bookmyshow.config.ExternalApiRestClientFactory;
 
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
@@ -21,14 +22,14 @@ public class MovieGluClient {
     private final ObjectMapper mapper;
     private final String clientId, apiKey, authorization, territory, apiVersion, geolocation;
 
-    public MovieGluClient(ObjectMapper mapper,
+    public MovieGluClient(ObjectMapper mapper, ExternalApiRestClientFactory clientFactory,
                           @Value("${movieglu.client:}") String clientId,
                           @Value("${movieglu.api-key:}") String apiKey,
                           @Value("${movieglu.authorization:}") String authorization,
                           @Value("${movieglu.territory:XX}") String territory,
                           @Value("${movieglu.api-version:v201}") String apiVersion,
                           @Value("${movieglu.geolocation:-22.0;14.0}") String geolocation) {
-        this.client = RestClient.builder().baseUrl("https://api-gate2.movieglu.com").build();
+        this.client = clientFactory.create().mutate().baseUrl("https://api-gate2.movieglu.com").build();
         this.mapper = mapper; this.clientId = clientId; this.apiKey = apiKey; this.authorization = authorization;
         this.territory = territory; this.apiVersion = apiVersion; this.geolocation = geolocation;
     }

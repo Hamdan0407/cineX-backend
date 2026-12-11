@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import com.bookmyshow.config.ExternalApiRestClientFactory;
 
 import java.util.List;
 import java.util.Map;
@@ -28,12 +29,13 @@ public class ApifyBookmyshowClient {
     private final long monthlyMaxListings;
 
     public ApifyBookmyshowClient(ObjectMapper mapper,
+                                 ExternalApiRestClientFactory clientFactory,
                                  @Value("${apify.api-token:}") String token,
                                  @Value("${apify.bookmyshow-actor:silentflow~bookmyshow-scraper}") String actor,
                                  StringRedisTemplate redis,
                                  CacheManager cacheManager,
                                  @Value("${apify.monthly-max-listings:3300}") long monthlyMaxListings) {
-        this.client = RestClient.builder().baseUrl("https://api.apify.com/v2").build();
+        this.client = clientFactory.create().mutate().baseUrl("https://api.apify.com/v2").build();
         this.mapper = mapper;
         this.token = token;
         this.actor = actor;

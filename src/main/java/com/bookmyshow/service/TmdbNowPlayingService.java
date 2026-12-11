@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -23,7 +22,6 @@ import java.util.Set;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class TmdbNowPlayingService {
 
     public static final String REGION = "IN";
@@ -33,10 +31,14 @@ public class TmdbNowPlayingService {
 
     private final TmdbProperties tmdbProperties;
     private final ObjectMapper objectMapper;
-    private final RestClient restClient = RestClient.builder()
-            .defaultHeader("User-Agent", "CineX/1.0")
-            .defaultHeader("Accept", "application/json")
-            .build();
+    private final RestClient restClient;
+
+    public TmdbNowPlayingService(TmdbProperties tmdbProperties, ObjectMapper objectMapper,
+                                 com.bookmyshow.config.ExternalApiRestClientFactory clientFactory) {
+        this.tmdbProperties = tmdbProperties;
+        this.objectMapper = objectMapper;
+        this.restClient = clientFactory.create();
+    }
 
     public List<JsonNode> fetchNowPlayingMovies() {
         return fetchNowPlayingMovies(DEFAULT_MAX_PAGES);
@@ -108,7 +110,7 @@ public class TmdbNowPlayingService {
                 }
                 return List.of();
             } catch (RestClientException ex) {
-                log.warn("TMDB {} page {} attempt {} failed: {}", endpoint, page, attempt, ex.getMessage());
+                log.warn("TMDB {} page {} attempt {} failed ({})", endpoint, page, attempt, ex.getClass().getSimpleName());
                 if (attempt < MAX_RETRIES) {
                     sleepQuietly(300L * attempt);
                 }

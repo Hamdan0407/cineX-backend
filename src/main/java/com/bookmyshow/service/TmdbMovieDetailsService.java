@@ -3,7 +3,6 @@ package com.bookmyshow.service;
 import com.bookmyshow.config.TmdbProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -17,7 +16,6 @@ import java.util.Optional;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class TmdbMovieDetailsService {
 
     private static final int DEFAULT_SIMILAR_LIMIT = 12;
@@ -26,10 +24,16 @@ public class TmdbMovieDetailsService {
     private final TmdbProperties tmdbProperties;
     private final ObjectMapper objectMapper;
     private final TmdbNowPlayingService tmdbNowPlayingService;
-    private final RestClient restClient = RestClient.builder()
-            .defaultHeader("User-Agent", "CineX/1.0")
-            .defaultHeader("Accept", "application/json")
-            .build();
+    private final RestClient restClient;
+
+    public TmdbMovieDetailsService(TmdbProperties tmdbProperties, ObjectMapper objectMapper,
+                                   TmdbNowPlayingService tmdbNowPlayingService,
+                                   com.bookmyshow.config.ExternalApiRestClientFactory clientFactory) {
+        this.tmdbProperties = tmdbProperties;
+        this.objectMapper = objectMapper;
+        this.tmdbNowPlayingService = tmdbNowPlayingService;
+        this.restClient = clientFactory.create();
+    }
 
     public Optional<JsonNode> fetchMovieDetails(long tmdbId) {
         if (!hasRealApiKey()) {
@@ -58,7 +62,7 @@ public class TmdbMovieDetailsService {
                 }
                 return Optional.empty();
             } catch (RestClientException ex) {
-                log.warn("TMDB details id {} attempt {} failed: {}", tmdbId, attempt, ex.getMessage());
+                log.warn("TMDB details id {} attempt {} failed ({})", tmdbId, attempt, ex.getClass().getSimpleName());
                 if (attempt < MAX_RETRIES) {
                     sleepQuietly(300L * attempt);
                 }
@@ -97,7 +101,7 @@ public class TmdbMovieDetailsService {
                 }
                 return Optional.empty();
             } catch (RestClientException ex) {
-                log.warn("TMDB credits id {} attempt {} failed: {}", tmdbId, attempt, ex.getMessage());
+                log.warn("TMDB credits id {} attempt {} failed ({})", tmdbId, attempt, ex.getClass().getSimpleName());
                 if (attempt < MAX_RETRIES) {
                     sleepQuietly(300L * attempt);
                 }
@@ -151,7 +155,7 @@ public class TmdbMovieDetailsService {
                 root.get("results").forEach(results::add);
                 return results.size() <= limit ? results : results.subList(0, limit);
             } catch (RestClientException ex) {
-                log.warn("TMDB {} id {} attempt {} failed: {}", endpoint, tmdbId, attempt, ex.getMessage());
+                log.warn("TMDB {} id {} attempt {} failed ({})", endpoint, tmdbId, attempt, ex.getClass().getSimpleName());
                 if (attempt < MAX_RETRIES) {
                     sleepQuietly(300L * attempt);
                 }

@@ -42,8 +42,8 @@ public class TicketService {
             MatrixToImageWriter.writeToStream(bitMatrix, "PNG", pngOutputStream);
             return pngOutputStream.toByteArray();
         } catch (Exception e) {
-            log.error("Failed to generate QR code for token {}: {}", ticketToken, e.getMessage());
-            throw new RuntimeException("Error generating QR Code: " + e.getMessage(), e);
+            log.error("Failed to generate QR code ({}); ticket token redacted", e.getClass().getSimpleName());
+            throw new RuntimeException("Error generating QR Code", e);
         }
     }
 
@@ -196,8 +196,8 @@ public class TicketService {
             document.close();
             return out.toByteArray();
         } catch (Exception e) {
-            log.error("Failed to generate PDF ticket for token {}: {}", ticketToken, e.getMessage());
-            throw new RuntimeException("Error generating PDF ticket: " + e.getMessage(), e);
+            log.error("Failed to generate PDF ticket ({}); ticket token redacted", e.getClass().getSimpleName());
+            throw new RuntimeException("Error generating PDF ticket", e);
         }
     }
 

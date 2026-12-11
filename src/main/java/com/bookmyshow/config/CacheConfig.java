@@ -105,7 +105,7 @@ public class CacheConfig {
                 return new StatsTrackingCacheManager(redisCacheManager, "REDIS");
 
             } catch (Exception ex) {
-                log.error("Redis is unreachable at {}: {}", redisProperties.safeEndpoint(), ex.getMessage());
+                log.error("Redis is unreachable at {} ({})", redisProperties.safeEndpoint(), ex.getClass().getSimpleName());
                 if (redisRequired) {
                     throw new IllegalStateException("Redis is required for this deployment but is unreachable at "
                             + redisProperties.safeEndpoint(), ex);
