@@ -36,6 +36,12 @@ public class SecurityConfig {
     @Value("${cinex.security.allowed-origins:http://localhost:5173,https://cinextickets.in,https://www.cinextickets.in}")
     private String allowedOrigins;
 
+    @Value("${cinex.security.public-ops-endpoints:true}")
+    private boolean publicOpsEndpoints;
+
+    @Value("${cinex.security.public-docs:true}")
+    private boolean publicDocs;
+
     @Bean
     public ClerkJwtAuthenticationFilter clerkJwtAuthenticationFilter() {
         return new ClerkJwtAuthenticationFilter(securityErrorResponseHandler);
@@ -83,8 +89,24 @@ public class SecurityConfig {
                 // CineX Assistant supports both signed-in and guest conversations. Signed-in
                 // requests still receive their Clerk identity when a token is present.
                 auth.requestMatchers(HttpMethod.POST, "/api/ai/chat", "/api/ai/feedback").permitAll();
-                // Documentation & Monitoring & WebSockets
-                auth.requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/actuator/**", "/h2-console/**", "/ws/**").permitAll();
+                // Only liveness/health is public in production. Operational endpoints require admin.
+                auth.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll();
+                if (publicOpsEndpoints) {
+                    auth.requestMatchers("/actuator/**").permitAll();
+                } else {
+                    auth.requestMatchers("/actuator/**").hasRole("ADMIN");
+                }
+                if (publicDocs) {
+                    auth.requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll();
+                } else {
+                    auth.requestMatchers("/swagger-ui/**", "/v3/api-docs/**").hasRole("ADMIN");
+                }
+                if (publicOpsEndpoints) {
+                    auth.requestMatchers("/h2-console/**").permitAll();
+                } else {
+                    auth.requestMatchers("/h2-console/**").denyAll();
+                }
+                auth.requestMatchers("/ws/**").permitAll();
                 // The no-token REST fallback is available only to the isolated test environment.
                 if ("https://test.clerk.dev".equals(clerkIssuer)) {
                     auth.requestMatchers(HttpMethod.POST, "/api/shows/*/seats/lock").permitAll();
