@@ -66,27 +66,27 @@ public class AiAssistantController {
 
     @GetMapping("/conversations")
     public ResponseEntity<List<AiConversation>> listConversations(Authentication authentication) {
-        return ResponseEntity.ok(assistantService.listConversations(extractUserId(authentication)));
+        return ResponseEntity.ok(assistantService.listConversations(extractUserId(authentication), extractClerkUserId(authentication)));
     }
 
     @GetMapping("/conversations/{id}")
-    public ResponseEntity<List<AiMessage>> getConversation(@PathVariable UUID id) {
-        return ResponseEntity.ok(assistantService.getConversationMessages(id));
+    public ResponseEntity<List<AiMessage>> getConversation(@PathVariable UUID id, Authentication authentication) {
+        return ResponseEntity.ok(assistantService.getConversationMessages(id, extractClerkUserId(authentication)));
     }
 
     @DeleteMapping("/conversations/{id}")
-    public ResponseEntity<Void> deleteConversation(@PathVariable UUID id) {
-        assistantService.deleteConversation(id);
+    public ResponseEntity<Void> deleteConversation(@PathVariable UUID id, Authentication authentication) {
+        assistantService.deleteConversation(id, extractClerkUserId(authentication));
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/feedback")
-    public ResponseEntity<Map<String, Object>> submitFeedback(@Valid @RequestBody FeedbackRequest request) {
+    public ResponseEntity<Map<String, Object>> submitFeedback(@Valid @RequestBody FeedbackRequest request, Authentication authentication) {
         AiFeedback saved = assistantService.recordFeedback(
                 request.getConversationId(),
                 request.getMessageId(),
                 request.getRating(),
-                request.getComment());
+                request.getComment(), extractClerkUserId(authentication));
         return ResponseEntity.ok(Map.of("id", saved.getId(), "status", "RECORDED"));
     }
 

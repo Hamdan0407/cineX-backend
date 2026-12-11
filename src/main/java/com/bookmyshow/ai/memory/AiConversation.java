@@ -20,6 +20,9 @@ public class AiConversation {
     @Column(name = "user_id")
     private Long userId;
 
+    @Column(name = "clerk_user_id", length = 128)
+    private String clerkUserId;
+
     @Column(length = 200)
     private String title;
 

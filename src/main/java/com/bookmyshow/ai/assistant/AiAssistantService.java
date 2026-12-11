@@ -56,7 +56,7 @@ public class AiAssistantService {
     }
 
     public ChatResponse chat(Long userId, String clerkUserId, UUID conversationId, String userMessage, String city) {
-        AiConversation conversation = resolveConversation(userId, conversationId, userMessage);
+        AiConversation conversation = resolveConversation(userId, clerkUserId, conversationId, userMessage);
 
         AiMessage userMsg = new AiMessage();
         userMsg.setConversationId(conversation.getId());
@@ -82,21 +82,37 @@ public class AiAssistantService {
         return chat(userId, null, conversationId, userMessage, city);
     }
 
-    public List<AiConversation> listConversations(Long userId) {
+    public List<AiConversation> listConversations(Long userId, String clerkUserId) {
+        if (clerkUserId != null && !clerkUserId.isBlank()) {
+            return conversationRepository.findByClerkUserIdOrderByUpdatedAtDesc(clerkUserId);
+        }
         if (userId == null) {
             return List.of();
         }
         return conversationRepository.findByUserIdOrderByUpdatedAtDesc(userId);
     }
 
-    public List<AiMessage> getConversationMessages(UUID conversationId) {
+    public List<AiMessage> getConversationMessages(UUID conversationId, String clerkUserId) {
+        requireConversationOwner(conversationId, clerkUserId);
         return messageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
     }
 
-    public void deleteConversation(UUID conversationId) {
+    public void deleteConversation(UUID conversationId, String clerkUserId) {
+        requireConversationOwner(conversationId, clerkUserId);
         conversationRepository.deleteById(conversationId);
     }
 
+    public AiFeedback recordFeedback(UUID conversationId, Long messageId, int rating, String comment, String clerkUserId) {
+        requireConversationOwner(conversationId, clerkUserId);
+        AiFeedback feedback = new AiFeedback();
+        feedback.setConversationId(conversationId);
+        feedback.setMessageId(messageId);
+        feedback.setRating(rating);
+        feedback.setComment(comment);
+        return feedbackRepository.save(feedback);
+    }
+
+    /** Retained for non-HTTP callers; HTTP feedback always supplies a Clerk identity. */
     public AiFeedback recordFeedback(UUID conversationId, Long messageId, int rating, String comment) {
         AiFeedback feedback = new AiFeedback();
         feedback.setConversationId(conversationId);
@@ -106,19 +122,41 @@ public class AiAssistantService {
         return feedbackRepository.save(feedback);
     }
 
-    private AiConversation resolveConversation(Long userId, UUID conversationId, String prompt) {
+    private AiConversation resolveConversation(Long userId, String clerkUserId, UUID conversationId, String prompt) {
         if (conversationId != null) {
             return conversationRepository.findById(conversationId)
+                    .filter(existing -> owns(existing, userId, clerkUserId))
                     .orElseGet(() -> createConversation(userId, prompt));
         }
-        return createConversation(userId, prompt);
+        return createConversation(userId, clerkUserId, prompt);
     }
 
     private AiConversation createConversation(Long userId, String prompt) {
+        return createConversation(userId, null, prompt);
+    }
+
+    private AiConversation createConversation(Long userId, String clerkUserId, String prompt) {
         AiConversation conv = new AiConversation();
         conv.setUserId(userId);
+        conv.setClerkUserId(clerkUserId);
         conv.setTitle(prompt != null && prompt.length() > 60 ? prompt.substring(0, 60) + "..." : prompt);
         return conversationRepository.save(conv);
+    }
+
+    private void requireConversationOwner(UUID conversationId, String clerkUserId) {
+        if (clerkUserId == null || clerkUserId.isBlank()) {
+            throw new org.springframework.security.access.AccessDeniedException("Authenticated Clerk identity required");
+        }
+        AiConversation conversation = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new com.bookmyshow.exception.ResourceNotFoundException("Conversation not found"));
+        if (!clerkUserId.equals(conversation.getClerkUserId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Access denied");
+        }
+    }
+
+    private boolean owns(AiConversation conversation, Long userId, String clerkUserId) {
+        if (clerkUserId != null && clerkUserId.equals(conversation.getClerkUserId())) return true;
+        return clerkUserId == null && userId != null && userId.equals(conversation.getUserId());
     }
 
     private String generateGroundedReply(String query, String city, String clerkUserId) {

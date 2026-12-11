@@ -7,4 +7,5 @@ import java.util.UUID;
 
 public interface AiConversationRepository extends JpaRepository<AiConversation, UUID> {
     List<AiConversation> findByUserIdOrderByUpdatedAtDesc(Long userId);
+    List<AiConversation> findByClerkUserIdOrderByUpdatedAtDesc(String clerkUserId);
 }
