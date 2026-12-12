@@ -1,5 +1,26 @@
 # CineX Phase 1 completion tracker
 
+## Phase 2 — security and observability
+
+Phase 2 is based on the verified Phase 1 branches. Backend branch: `phase2-security-observability`. Frontend branch: `phase2-frontend-security`, pushed at `cbdc925`. No merge to main, production deployment, real payment or production data changes occurred. The original homepage edits in the original frontend main worktree remain unstaged and were excluded.
+
+| Acceptance area | Evidence / status |
+|---|---|
+| Authentication | Signature bypass removed; RSA signatures, exp/nbf, issuer, audience/azp, JWKS cache/rotation/rate limits are covered by real signed fixtures. Final suite result pending below. |
+| Authorization | Explicit admin and owner identities, foreign booking/wallet/ticket rejection, authenticated STOMP destination allowlist and exact origins. Anonymous admin fallback removed. |
+| Payments | Stored-order constant-time HMAC; independent provider capture/amount/INR check; test-mode-only gateway; signed raw-body webhook with replay-safe financial effects; immutable success; held-seat requirement; unique order binding migration. |
+| Wallet/coupons | Pessimistic locks, exact positive money, reference idempotency, no overdraft, serialized coupon eligibility/expiry/redemption. Database concurrency tests use H2, not PostgreSQL. |
+| Dependencies | OSV API scan: 184 coordinates/43 matches before; 189 coordinates/3 Spring matches after; no lookup errors. Details in docs/phase2-osv-before.json and docs/phase2-osv-after.json. Retained Spring findings are not suppressed and require release review. |
+| Frontend | 116 tests passed, TypeScript/production build passed; ESLint 0 errors/94 warnings; npm audit 0 vulnerabilities. Corrected security-header test separately passed (4 tests). |
+| Secret/static checks | Limited credential/private-key pattern scans of both tracked repositories and inspected history found no matches. Python 3.14.3, Node 24.13.0, npm 11.6.2. No comprehensive Java SAST or entropy scan is claimed. |
+| Observability | promtool 3.17.0 alert tests passed. Existing native OTLP Collector 0.167.0 received a synthetic span (HTTP 200); isolated Spring tracer export test passed. No production alert notification delivery or Redis server exporter verification is claimed. |
+| Backend regressions/build | `mvnw.cmd -q test` exited 0: 344 tests / 64 suites / 0 failures / 0 errors / 0 skipped. Payment tests: 27 passed; abandoned checkout: 10 passed; real H2 wallet/coupon concurrency: 2 passed; Spring OTLP export: 1 passed. `mvnw.cmd -q -DskipTests package` exited 0. Earlier missing provider mock was corrected without bypassing verification. |
+| Release limitations | Owner Clerk/Razorpay sandbox checks, PostgreSQL V7/concurrency validation, late-payment refund policy, durable notification retries, retained Spring dependency findings, UptimeRobot/scrape/alert configuration. Grafana remains deferred. |
+
+Documentation: [Security](docs/SECURITY.md), [Authentication](docs/AUTHENTICATION.md), [Payments](docs/PAYMENT_SECURITY.md), [Observability](docs/OBSERVABILITY.md), [Audit and owner actions](docs/SECURITY_AUDIT_REPORT.md). Local evidence does not establish commercial production readiness. Phase 3 is not started.
+
+## Phase 1 retained evidence
+
 Scope: backend infrastructure and external API resilience, with isolated frontend error messaging. The homepage redesign is intentionally excluded. No production deployment or production load test is performed by this phase.
 
 ## Acceptance status

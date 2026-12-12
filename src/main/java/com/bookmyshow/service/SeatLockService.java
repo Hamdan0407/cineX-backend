@@ -63,6 +63,9 @@ public class SeatLockService {
     private final SimpMessagingTemplate messagingTemplate;
     private final StringRedisTemplate redisTemplate;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.micrometer.core.instrument.MeterRegistry meterRegistry;
+
     // H2 tests select memory explicitly; all runtime profiles default to Redis.
     @Value("${cinex.seat-lock.backend:redis}")
     private String backend = "redis";
@@ -89,12 +92,20 @@ public class SeatLockService {
                     ? acquireInMemory(showId, seats, prefix, token, sessionId)
                     : acquireRedis(showId, seats, prefix, token, sessionId);
         } catch (org.springframework.data.redis.RedisConnectionFailureException ex) {
+            recordLockOutcome("unavailable");
             log.warn("Seat lock unavailable for show {} seats {}: {}", showId, seats, describeRedisFailure(ex));
             throw new SeatLockUnavailableException("Seat locking is temporarily unavailable. Please try again shortly.", ex);
         }
         log.info("Seat lock request show={} seats={} ownerPresent=true result={}", showId, seats, locked);
+        recordLockOutcome(locked ? "held" : "conflict");
         if (locked) broadcastUpdate(showId, seats, "HELD", userId);
         return locked;
+    }
+
+    private void recordLockOutcome(String outcome) {
+        if (meterRegistry != null) {
+            meterRegistry.counter("cinex.seat.lock.requests", "outcome", outcome).increment();
+        }
     }
 
     public void releaseSeats(Long showId, List<Long> seatIds, String userId, String sessionId) {

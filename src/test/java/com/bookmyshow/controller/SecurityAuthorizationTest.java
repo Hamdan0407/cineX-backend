@@ -1,14 +1,12 @@
 package com.bookmyshow.controller;
 
-import com.auth0.jwt.JWT;
-import com.auth0.jwt.algorithms.Algorithm;
 import com.bookmyshow.entity.Booking;
 import com.bookmyshow.entity.Show;
 import com.bookmyshow.repository.BookingRepository;
 import com.bookmyshow.repository.SeatRepository;
 import com.bookmyshow.repository.ShowRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.bookmyshow.support.ShowInventoryTestSupport;
+import com.bookmyshow.support.SignedJwtTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-class SecurityAuthorizationTest extends ShowInventoryTestSupport {
+class SecurityAuthorizationTest extends SignedJwtTestSupport {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -206,11 +204,8 @@ class SecurityAuthorizationTest extends ShowInventoryTestSupport {
     @Test
     @DisplayName("Expired JWT is rejected with standardized 401 ErrorResponse")
     void expiredJwtIsRejected() throws Exception {
-        String expiredToken = JWT.create()
-                .withSubject("user_test")
-                .withIssuer("https://test.clerk.dev")
-                .withExpiresAt(new Date(System.currentTimeMillis() - 60_000))
-                .sign(Algorithm.HMAC256("test-secret"));
+        String expiredToken = JWT_FIXTURE.sign(JWT_FIXTURE.token("user_test")
+                .withExpiresAt(new Date(System.currentTimeMillis() - 60_000)));
 
         mockMvc.perform(get("/api/bookings/{id}", ownedBookingId)
                         .header("Authorization", "Bearer " + expiredToken))

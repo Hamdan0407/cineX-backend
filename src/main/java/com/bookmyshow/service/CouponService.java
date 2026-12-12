@@ -21,6 +21,9 @@ public class CouponService {
 
     @Transactional
     public CouponRedemptionResponse redeem(String code, String clerkUserId) {
+        if (clerkUserId == null || clerkUserId.isBlank() || clerkUserId.length() > 128) {
+            throw new ValidationException("Authenticated user is required");
+        }
         if (code == null || !CINEX300.equalsIgnoreCase(code.trim())) throw new ValidationException("Coupon code is invalid");
         Coupon coupon = getOrSeedCinex300();
         // Serialize redemptions of this promotion so the database uniqueness rule remains a clean user error.
@@ -30,6 +33,9 @@ public class CouponService {
         }
         if (redemptionRepository.findByClerkUserIdAndCouponId(clerkUserId, coupon.getId()).isPresent()) {
             throw new ValidationException("CINEX300 has already been redeemed");
+        }
+        if (coupon.getWalletCredit() == null || coupon.getWalletCredit().compareTo(CINEX300_CREDIT) != 0) {
+            throw new ValidationException("Coupon credit configuration is invalid");
         }
         CouponRedemption redemption = new CouponRedemption();
         redemption.setClerkUserId(clerkUserId);
@@ -47,16 +53,26 @@ public class CouponService {
 
     @Transactional
     public Coupon createCoupon(Coupon coupon) {
-        if (coupon.getCode() == null || coupon.getCode().trim().isEmpty()) {
+        if (coupon == null || coupon.getId() != null || coupon.getCode() == null || coupon.getCode().trim().isEmpty()) {
             throw new ValidationException("Coupon code is required");
         }
-        String code = coupon.getCode().trim().toUpperCase();
+        String code = coupon.getCode().trim().toUpperCase(java.util.Locale.ROOT);
+        if (code.length() > 64) throw new ValidationException("Coupon code is too long");
         if (couponRepository.findByCodeIgnoreCase(code).isPresent()) {
             throw new ValidationException("Coupon code already exists");
         }
         coupon.setCode(code);
         if (coupon.getWalletCredit() == null || coupon.getWalletCredit().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ValidationException("Wallet credit amount must be greater than zero");
+        }
+        try {
+            BigDecimal credit = coupon.getWalletCredit().setScale(2, java.math.RoundingMode.UNNECESSARY);
+            if (credit.precision() > 19 || (CINEX300.equals(code) && credit.compareTo(CINEX300_CREDIT) != 0)) {
+                throw new ArithmeticException();
+            }
+            coupon.setWalletCredit(credit);
+        } catch (ArithmeticException ex) {
+            throw new ValidationException("Invalid coupon credit amount");
         }
         coupon.setActive(true);
         return couponRepository.save(coupon);

@@ -18,6 +18,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
+import java.net.URI;
 
 /**
  * Production Security Configuration for CineX.
@@ -29,9 +30,6 @@ import java.util.List;
 public class SecurityConfig {
 
     private final SecurityErrorResponseHandler securityErrorResponseHandler;
-
-    @Value("${clerk.issuer:}")
-    private String clerkIssuer;
 
     @Value("${cinex.security.allowed-origins:http://localhost:5173,https://cinextickets.in,https://www.cinextickets.in}")
     private String allowedOrigins;
@@ -52,14 +50,29 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    @Bean("allowedWebOrigins")
+    public List<String> allowedWebOrigins() {
+        List<String> origins = List.of(allowedOrigins.split(","))
+                .stream().map(String::trim).filter(origin -> !origin.isBlank()).distinct().toList();
+        if (origins.isEmpty()) {
+            throw new IllegalArgumentException("At least one explicit web origin is required");
+        }
+        for (String origin : origins) {
+            URI uri = URI.create(origin);
+            if (origin.contains("*") || !("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))
+                    || uri.getHost() == null || uri.getRawUserInfo() != null
+                    || (uri.getRawPath() != null && !uri.getRawPath().isEmpty())
+                    || uri.getRawQuery() != null || uri.getRawFragment() != null) {
+                throw new IllegalArgumentException("Web origins must be explicit HTTP(S) origins: " + origin);
+            }
+        }
+        return origins;
+    }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        List<String> origins = List.of(allowedOrigins.split(","))
-                .stream()
-                .map(String::trim)
-                .filter(origin -> !origin.isBlank())
-                .toList();
+        List<String> origins = allowedWebOrigins();
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH"));
         config.setAllowedHeaders(List.of("*"));
@@ -85,6 +98,7 @@ public class SecurityConfig {
                 auth.requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/search/**", "/api/theatres/**", "/api/shows/**", "/api/tmdb/**", "/api/media/**", "/api/seats/screen/**", "/api/movieglu/**", "/api/external/bookmyshow/**").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/cities", "/api/cities/search", "/api/meta/version").permitAll();
                 // Public POST user registration/login
+                auth.requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll();
                 auth.requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll();
                 // CineX Assistant supports both signed-in and guest conversations. Signed-in
                 // requests still receive their Clerk identity when a token is present.
@@ -107,11 +121,8 @@ public class SecurityConfig {
                     auth.requestMatchers("/h2-console/**").denyAll();
                 }
                 auth.requestMatchers("/ws/**").permitAll();
-                // The no-token REST fallback is available only to the isolated test environment.
-                if ("https://test.clerk.dev".equals(clerkIssuer)) {
-                    auth.requestMatchers(HttpMethod.POST, "/api/shows/*/seats/lock").permitAll();
-                    auth.requestMatchers(HttpMethod.DELETE, "/api/shows/*/seats/lock").permitAll();
-                }
+                auth.requestMatchers(HttpMethod.POST, "/api/shows/*/seats/lock").hasAnyRole("USER", "ADMIN");
+                auth.requestMatchers(HttpMethod.DELETE, "/api/shows/*/seats/lock").hasAnyRole("USER", "ADMIN");
                 // Admin only endpoints
                 auth.requestMatchers("/api/admin/**", "/api/cache/**").hasRole("ADMIN");
                 // Authenticated user endpoints

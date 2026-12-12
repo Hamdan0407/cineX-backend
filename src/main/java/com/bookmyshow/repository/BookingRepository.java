@@ -15,6 +15,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findByClerkUserIdOrderByBookingTimeDesc(String clerkUserId);
     List<Booking> findByClerkUserIdAndShow_IdAndBookingStatus(String clerkUserId, Long showId, String bookingStatus);
     Optional<Booking> findByTicketToken(String ticketToken);
+    Optional<Booking> findByOrderId(String orderId);
     Optional<Booking> findByIdempotencyKey(String idempotencyKey);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :bookingId")

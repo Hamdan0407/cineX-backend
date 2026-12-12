@@ -1,0 +1,514 @@
+[
+  {
+    "suite": "com.bookmyshow.ai.assistant.AiAssistantServiceTest",
+    "tests": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "3.803"
+  },
+  {
+    "suite": "com.bookmyshow.ai.prediction.DemandPredictionServiceTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.543"
+  },
+  {
+    "suite": "com.bookmyshow.ai.recommendation.InteractionServiceTest",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.718"
+  },
+  {
+    "suite": "com.bookmyshow.ai.recommendation.RecommendationServiceTest",
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.368"
+  },
+  {
+    "suite": "com.bookmyshow.ai.security.AiRateLimitFilterTest",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.09"
+  },
+  {
+    "suite": "com.bookmyshow.BookmyshowApplicationTests",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "48.707"
+  },
+  {
+    "suite": "com.bookmyshow.catalog.ScreenLayoutCatalogTest",
+    "tests": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.061"
+  },
+  {
+    "suite": "com.bookmyshow.config.CinexMediaPropertiesTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.051"
+  },
+  {
+    "suite": "com.bookmyshow.config.ExternalApiRestClientFactoryTest",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.322"
+  },
+  {
+    "suite": "com.bookmyshow.config.OpenApiDocumentationTest",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "20.318"
+  },
+  {
+    "suite": "com.bookmyshow.config.RedisConnectionConfigTest",
+    "tests": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.031"
+  },
+  {
+    "suite": "com.bookmyshow.config.SecurityConfigTest",
+    "tests": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.201"
+  },
+  {
+    "suite": "com.bookmyshow.config.TmdbPropertiesTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.004"
+  },
+  {
+    "suite": "com.bookmyshow.config.WebSocketConfigTest",
+    "tests": 28,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.528"
+  },
+  {
+    "suite": "com.bookmyshow.controller.ApiErrorConsistencyTest",
+    "tests": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.548"
+  },
+  {
+    "suite": "com.bookmyshow.controller.DtoArchitectureTest",
+    "tests": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "9.862"
+  },
+  {
+    "suite": "com.bookmyshow.controller.GlobalExceptionHandlingIntegrationTest",
+    "tests": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.439"
+  },
+  {
+    "suite": "com.bookmyshow.controller.JwtProtectedApiIntegrationTest",
+    "tests": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "21.657"
+  },
+  {
+    "suite": "com.bookmyshow.controller.MediaControllerTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "8.789"
+  },
+  {
+    "suite": "com.bookmyshow.controller.RequestValidationTest",
+    "tests": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.33"
+  },
+  {
+    "suite": "com.bookmyshow.controller.ResourceOwnershipSecurityTest",
+    "tests": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "1.435"
+  },
+  {
+    "suite": "com.bookmyshow.controller.SeatWebSocketControllerTest",
+    "tests": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.336"
+  },
+  {
+    "suite": "com.bookmyshow.controller.SeatWebSocketPrincipalTest",
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.213"
+  },
+  {
+    "suite": "com.bookmyshow.controller.SecurityAuthorizationTest",
+    "tests": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "11.161"
+  },
+  {
+    "suite": "com.bookmyshow.controller.ShowSeatApiTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.291"
+  },
+  {
+    "suite": "com.bookmyshow.controller.TmdbMovieExtrasControllerTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "9.196"
+  },
+  {
+    "suite": "com.bookmyshow.exception.GlobalExceptionHandlerTest",
+    "tests": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.036"
+  },
+  {
+    "suite": "com.bookmyshow.filter.ClerkJwtAuthenticationFilterTest",
+    "tests": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "2.188"
+  },
+  {
+    "suite": "com.bookmyshow.filter.LoggingAndMdcTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.058"
+  },
+  {
+    "suite": "com.bookmyshow.filter.RateLimitingTest",
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.254"
+  },
+  {
+    "suite": "com.bookmyshow.filter.SecurityHardeningTest",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.036"
+  },
+  {
+    "suite": "com.bookmyshow.monitoring.ActuatorMonitoringTest",
+    "tests": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.875"
+  },
+  {
+    "suite": "com.bookmyshow.monitoring.CineXHealthIndicatorFailureTest",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "1.972"
+  },
+  {
+    "suite": "com.bookmyshow.monitoring.ConnectionPoolMonitoringTest",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.03"
+  },
+  {
+    "suite": "com.bookmyshow.monitoring.OtlpExportIntegrationTest",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "8.342"
+  },
+  {
+    "suite": "com.bookmyshow.scheduler.AbandonedCheckoutRecoverySchedulerTest",
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.303"
+  },
+  {
+    "suite": "com.bookmyshow.security.ClerkJwtRoleResolverTest",
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.008"
+  },
+  {
+    "suite": "com.bookmyshow.service.AbandonedCheckoutRecoveryEmailBuilderTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.006"
+  },
+  {
+    "suite": "com.bookmyshow.service.AbandonedCheckoutRecoveryProcessorTest",
+    "tests": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "8.139"
+  },
+  {
+    "suite": "com.bookmyshow.service.AbandonedCheckoutRecoveryUrlBuilderTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.006"
+  },
+  {
+    "suite": "com.bookmyshow.service.AbandonedCheckoutServiceTest",
+    "tests": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "7.721"
+  },
+  {
+    "suite": "com.bookmyshow.service.AdminAuthServiceSecurityTest",
+    "tests": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.293"
+  },
+  {
+    "suite": "com.bookmyshow.service.AdminPlatformTest",
+    "tests": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.187"
+  },
+  {
+    "suite": "com.bookmyshow.service.BookingConcurrencyTest",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "6.56"
+  },
+  {
+    "suite": "com.bookmyshow.service.BookingContractTest",
+    "tests": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "7.576"
+  },
+  {
+    "suite": "com.bookmyshow.service.CacheServiceTest",
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.1"
+  },
+  {
+    "suite": "com.bookmyshow.service.CitySearchServiceTest",
+    "tests": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.171"
+  },
+  {
+    "suite": "com.bookmyshow.service.CouponServiceTest",
+    "tests": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.146"
+  },
+  {
+    "suite": "com.bookmyshow.service.GlobalSearchServiceTest",
+    "tests": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.099"
+  },
+  {
+    "suite": "com.bookmyshow.service.GooglePlacesResilienceIntegrationTest",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.128"
+  },
+  {
+    "suite": "com.bookmyshow.service.MediaDeliveryServiceTest",
+    "tests": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.02"
+  },
+  {
+    "suite": "com.bookmyshow.service.MovieTrailerServiceTest",
+    "tests": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.021"
+  },
+  {
+    "suite": "com.bookmyshow.service.PaginationServiceTest",
+    "tests": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.221"
+  },
+  {
+    "suite": "com.bookmyshow.service.RazorpayPaymentServiceTest",
+    "tests": 27,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "1.401"
+  },
+  {
+    "suite": "com.bookmyshow.service.SeatLockServiceRedisIntegrationTest",
+    "tests": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "5.588"
+  },
+  {
+    "suite": "com.bookmyshow.service.SeatLockServiceTest",
+    "tests": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.401"
+  },
+  {
+    "suite": "com.bookmyshow.service.ShowInventoryServiceTest",
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.162"
+  },
+  {
+    "suite": "com.bookmyshow.service.ShowServiceFormatExtractionTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.012"
+  },
+  {
+    "suite": "com.bookmyshow.service.ShowServiceTmdbFlowIntegrationTest",
+    "tests": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.376"
+  },
+  {
+    "suite": "com.bookmyshow.service.TicketServiceTest",
+    "tests": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.25"
+  },
+  {
+    "suite": "com.bookmyshow.service.TmdbCatalogSyncServiceTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "8.298"
+  },
+  {
+    "suite": "com.bookmyshow.service.TmdbNowPlayingServiceTest",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.001"
+  },
+  {
+    "suite": "com.bookmyshow.service.WalletConcurrencyIntegrationTest",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.161"
+  },
+  {
+    "suite": "com.bookmyshow.service.WalletServiceTest",
+    "tests": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "0.223"
+  }
+]

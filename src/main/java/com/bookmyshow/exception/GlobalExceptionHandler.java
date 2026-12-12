@@ -105,7 +105,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RestClientException.class)
     public ResponseEntity<ErrorResponse> handleRestClientException(RestClientException ex) {
-        log.warn("External API call failed: {}", ex.getMessage());
+        log.warn("External API call failed ({})", ex.getClass().getSimpleName());
         return ErrorResponseFactory.toResponseEntity(HttpStatus.BAD_GATEWAY,
                 "External service is temporarily unavailable");
     }

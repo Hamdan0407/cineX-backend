@@ -21,7 +21,7 @@ public class WalletService {
 
     @Transactional
     public WalletResponse getOrCreateWallet(String clerkUserId) {
-        Wallet wallet = walletRepository.findByClerkUserId(clerkUserId).orElseGet(() -> {
+        Wallet wallet = walletRepository.findByClerkUserId(requireUser(clerkUserId)).orElseGet(() -> {
             Wallet created = new Wallet();
             created.setClerkUserId(requireUser(clerkUserId));
             created.setBalance(BigDecimal.ZERO.setScale(2));
@@ -64,6 +64,10 @@ public class WalletService {
         if (referenceType == null || referenceId == null || referenceId.isBlank()) {
             throw new ValidationException("A wallet transaction reference is required");
         }
+        referenceId = referenceId.trim();
+        if (referenceId.length() > 128 || (description != null && description.trim().length() > 500)) {
+            throw new ValidationException("Wallet reference or description is too long");
+        }
         Wallet wallet = walletRepository.findByClerkUserIdForUpdate(requireUser(clerkUserId))
                 .orElseGet(() -> createWallet(clerkUserId));
 
@@ -81,6 +85,7 @@ public class WalletService {
         if (after.signum() < 0) {
             throw new ValidationException("Insufficient wallet balance");
         }
+        if (after.precision() > 19) throw new ValidationException("Wallet balance exceeds supported limit");
         wallet.setBalance(after);
         wallet.setUpdatedAt(LocalDateTime.now());
         walletRepository.save(wallet);
@@ -106,10 +111,16 @@ public class WalletService {
 
     private BigDecimal validateAmount(BigDecimal amount) {
         if (amount == null || amount.signum() <= 0) throw new ValidationException("Wallet amount must be positive");
-        return amount.setScale(2, RoundingMode.HALF_UP);
+        try {
+            BigDecimal value = amount.setScale(2, RoundingMode.UNNECESSARY);
+            if (value.precision() > 19) throw new ArithmeticException();
+            return value;
+        } catch (ArithmeticException ex) {
+            throw new ValidationException("Wallet amount must fit supported currency precision");
+        }
     }
     private String requireUser(String clerkUserId) {
-        if (clerkUserId == null || clerkUserId.isBlank()) throw new ValidationException("Authenticated user is required");
+        if (clerkUserId == null || clerkUserId.isBlank() || clerkUserId.length() > 128) throw new ValidationException("Authenticated user is required");
         return clerkUserId;
     }
     private WalletResponse toResponse(Wallet wallet) { return new WalletResponse(wallet.getId(), wallet.getBalance(), wallet.getCurrency()); }

@@ -39,7 +39,7 @@ public class AdminAuthService {
             log.warn("Unauthorized attempt to access Admin API without ROLE_ADMIN authority");
             throw new SecurityException("Access Denied: Admin privileges required to perform this operation.");
         }
-        log.info("Admin operation executed under local admin session.");
+        throw new SecurityException("Not authenticated");
     }
 
     /**
@@ -85,7 +85,7 @@ public class AdminAuthService {
      */
     public String getAuthenticatedClerkUserId() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || auth.getPrincipal() == null || "anonymousUser".equals(auth.getPrincipal())) {
+        if (auth == null || !auth.isAuthenticated() || auth.getPrincipal() == null || "anonymousUser".equals(auth.getPrincipal())) {
             throw new SecurityException("Not authenticated");
         }
         return resolvePrincipalId(auth);

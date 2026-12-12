@@ -1,7 +1,6 @@
 package com.bookmyshow.controller;
 
-import com.auth0.jwt.JWT;
-import com.auth0.jwt.algorithms.Algorithm;
+import com.bookmyshow.support.SignedJwtTestSupport;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,34 +8,23 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.util.Date;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {"cinex.security.public-ops-endpoints=false", "cinex.security.public-docs=false"})
 @AutoConfigureMockMvc
-class JwtProtectedApiIntegrationTest {
+class JwtProtectedApiIntegrationTest extends SignedJwtTestSupport {
 
     @Autowired private MockMvc mockMvc;
 
     private String userToken() {
-        return JWT.create()
-                .withSubject("clerk-user-phase6")
-                .withIssuer("https://test.clerk.dev")
-                .withClaim("role", "USER")
-                .withExpiresAt(new Date(System.currentTimeMillis() + 120_000))
-                .sign(Algorithm.HMAC256("test-secret"));
+        return JWT_FIXTURE.token("clerk-user-phase6", "USER");
     }
 
     private String adminToken() {
-        return JWT.create()
-                .withSubject("clerk-admin-phase6")
-                .withIssuer("https://test.clerk.dev")
-                .withClaim("role", "ADMIN")
-                .withExpiresAt(new Date(System.currentTimeMillis() + 120_000))
-                .sign(Algorithm.HMAC256("test-secret"));
+        return JWT_FIXTURE.token("clerk-admin-phase6", "ADMIN");
     }
 
     @Test
@@ -63,6 +51,47 @@ class JwtProtectedApiIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Access denied"))
                 .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    void productionOperationsAuthenticateSignedAdmin() throws Exception {
+        mockMvc.perform(get("/actuator/metrics").header("Authorization", "Bearer " + adminToken()))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/actuator/metrics").header("Authorization", "Bearer " + userToken()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/actuator/metrics")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void productionDocsAuthenticateSignedAdmin() throws Exception {
+        mockMvc.perform(get("/v3/api-docs").header("Authorization", "Bearer " + adminToken()))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/v3/api-docs").header("Authorization", "Bearer " + userToken()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unsignedAdminCannotReachAdminEndpoints() throws Exception {
+        String token = JWT_FIXTURE.token("attacker").withClaim("role", "ADMIN")
+                .sign(com.auth0.jwt.algorithms.Algorithm.none());
+        for (String path : new String[]{"/api/cache/stats", "/actuator/metrics", "/v3/api-docs"}) {
+            mockMvc.perform(get(path).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void forgedAdminAndWrongPartyAreRejectedWithGenericErrors() throws Exception {
+        String forged = com.bookmyshow.support.SignedJwtFixture.sign(
+                JWT_FIXTURE.token("attacker").withClaim("role", "ADMIN"),
+                com.bookmyshow.support.SignedJwtFixture.newKeyPair());
+        mockMvc.perform(get("/api/cache/stats").header("Authorization", "Bearer " + forged))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid JWT token"));
+        String wrongParty = JWT_FIXTURE.sign(JWT_FIXTURE.token("attacker").withClaim("role", "ADMIN")
+                .withClaim("azp", "https://attacker.example"));
+        mockMvc.perform(get("/api/cache/stats").header("Authorization", "Bearer " + wrongParty))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

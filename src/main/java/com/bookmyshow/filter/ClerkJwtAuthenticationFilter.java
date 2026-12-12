@@ -3,12 +3,12 @@ package com.bookmyshow.filter;
 import com.auth0.jwk.Jwk;
 import com.auth0.jwk.JwkException;
 import com.auth0.jwk.JwkProvider;
-import com.auth0.jwk.UrlJwkProvider;
+import com.auth0.jwk.JwkProviderBuilder;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
-import com.auth0.jwt.interfaces.JWTVerifier;
+import com.auth0.jwt.interfaces.Verification;
 import com.bookmyshow.config.SecurityErrorResponseHandler;
 import com.bookmyshow.security.ClerkJwtRoleResolver;
 import jakarta.servlet.FilterChain;
@@ -21,7 +21,6 @@ import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -33,6 +32,8 @@ import java.net.URL;
 import java.security.interfaces.RSAPublicKey;
 import java.util.Date;
 import java.util.List;
+import java.util.Arrays;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Security Filter that intercepts incoming REST API requests, extracts the Bearer JWT token
@@ -52,14 +53,24 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
     @Value("${clerk.issuer:}")
     private String issuer;
 
-    private JwkProvider provider;
+    @Value("${clerk.audience:}")
+    private String audience = "";
 
-    private JwkProvider getJwkProvider() {
-        if (provider == null && jwksUrl != null && !jwksUrl.isEmpty()) {
+    @Value("${clerk.authorized-parties:${CORS_ALLOWED_ORIGINS:https://cinextickets.in,https://www.cinextickets.in}}")
+    private String authorizedParties = "";
+
+    private volatile JwkProvider provider;
+
+    private synchronized JwkProvider getJwkProvider() {
+        if (provider == null) {
             try {
-                provider = new UrlJwkProvider(new URL(jwksUrl));
+                provider = new JwkProviderBuilder(new URL(jwksUrl))
+                        .cached(10, 1, TimeUnit.HOURS)
+                        .rateLimited(10, 1, TimeUnit.MINUTES)
+                        .timeouts(2000, 2000)
+                        .build();
             } catch (Exception e) {
-                log.error("Failed to initialize JWK Provider", e);
+                throw new IllegalStateException("Invalid CLERK_JWKS_URL configuration", e);
             }
         }
         return provider;
@@ -67,32 +78,18 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        String method = request.getMethod();
-        
-        if (path.startsWith("/actuator") || path.startsWith("/swagger-ui") ||
-            path.startsWith("/v3/api-docs") || path.startsWith("/h2-console") ||
-            path.startsWith("/ws")) {
-            return true;
+        if (!"GET".equalsIgnoreCase(request.getMethod())) {
+            return false;
         }
-        
-        // Mirrors the permitAll GET list in SecurityConfig. /api/cities was absent here while
-        // /api/cities/search was present, so a stale or malformed Clerk token made the public city
-        // catalog answer 401 even though SecurityConfig permits it anonymously. The city picker
-        // could then search cities but never list them.
-        if ("GET".equalsIgnoreCase(method) &&
-           (path.startsWith("/api/movies") || path.startsWith("/api/theatres") || path.startsWith("/api/movieglu") || path.startsWith("/api/external/bookmyshow") ||
-            path.startsWith("/api/shows") || path.startsWith("/api/tmdb") ||
-            path.startsWith("/api/seats/screen") ||
-            path.equals("/api/cities") || path.equals("/api/cities/search"))) {
-            return true;
+        String path = request.getServletPath();
+        if (path == null || path.isEmpty()) {
+            path = request.getRequestURI().substring(request.getContextPath().length());
         }
-        
-        if ("POST".equalsIgnoreCase(method) && path.startsWith("/api/auth")) {
-            return true;
-        }
-
-        return false;
+        // Only exact public routes skip authentication; operations, docs and nested routes
+        // must process Bearer tokens even when their authorization rules permit guests.
+        return path.equals("/actuator/health") || path.equals("/actuator/health/liveness")
+                || path.equals("/actuator/health/readiness")
+                || path.equals("/api/cities") || path.equals("/api/cities/search");
     }
 
     @Override
@@ -120,22 +117,22 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
             MDC.put("userId", authentication.getName());
             log.debug("Authenticated Clerk user [{}] with authorities {}", authentication.getName(), authentication.getAuthorities());
         } catch (IllegalStateException e) {
-            log.error("Clerk JWT verification is unavailable: {}", e.getMessage());
+            log.error("Clerk JWT verification configuration is unavailable");
             SecurityContextHolder.clearContext();
             securityErrorResponseHandler.writeError(response, HttpStatus.INTERNAL_SERVER_ERROR, "Authentication configuration error");
             return;
         } catch (BadCredentialsException e) {
-            log.warn("Rejected Clerk JWT: {}", e.getMessage());
+            log.warn("Rejected Clerk JWT credentials");
             SecurityContextHolder.clearContext();
             securityErrorResponseHandler.writeError(response, HttpStatus.UNAUTHORIZED, e.getMessage());
             return;
         } catch (JWTVerificationException e) {
-            log.warn("Failed to verify JWT Bearer token signature or claims: {}", e.getMessage());
+            log.warn("Rejected Clerk JWT signature or claims");
             SecurityContextHolder.clearContext();
             securityErrorResponseHandler.writeError(response, HttpStatus.UNAUTHORIZED, "Invalid JWT token");
             return;
         } catch (Exception e) {
-            log.error("Unexpected error during JWT authentication", e);
+            log.error("JWT authentication failed ({})", e.getClass().getSimpleName());
             SecurityContextHolder.clearContext();
             securityErrorResponseHandler.writeError(response, HttpStatus.UNAUTHORIZED, "Authentication failed");
             return;
@@ -152,7 +149,7 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
         if (token.length() > MAX_BEARER_TOKEN_LENGTH) {
             throw new BadCredentialsException("JWT token is too large");
         }
-        if (!isTestEnv() && (issuer == null || issuer.isBlank() || jwksUrl == null || jwksUrl.isBlank())) {
+        if (issuer == null || issuer.isBlank() || jwksUrl == null || jwksUrl.isBlank()) {
             throw new IllegalStateException("CLERK_ISSUER and CLERK_JWKS_URL must be configured");
         }
         DecodedJWT jwt = JWT.decode(token);
@@ -160,20 +157,33 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
             throw new BadCredentialsException("Expired JWT token");
         }
 
-        JwkProvider jwkProvider = getJwkProvider();
-        if (jwkProvider != null) {
-            try {
-                if (!"RS256".equals(jwt.getAlgorithm())) {
-                    throw new BadCredentialsException("Unsupported JWT algorithm");
-                }
-                Jwk jwk = jwkProvider.get(jwt.getKeyId());
-                Algorithm algorithm = Algorithm.RSA256((RSAPublicKey) jwk.getPublicKey(), null);
-                JWT.require(algorithm).withIssuer(issuer).build().verify(token);
-            } catch (JwkException e) {
-                throw new BadCredentialsException("Invalid JWT token", e);
+        if (!"RS256".equals(jwt.getAlgorithm())) {
+            throw new BadCredentialsException("Unsupported JWT algorithm");
+        }
+        if (jwt.getKeyId() == null || jwt.getKeyId().isBlank()) {
+            throw new BadCredentialsException("JWT key ID is missing");
+        }
+        try {
+            Jwk jwk = getJwkProvider().get(jwt.getKeyId());
+            if (!"RSA".equals(jwk.getType())
+                    || (jwk.getAlgorithm() != null && !"RS256".equals(jwk.getAlgorithm()))) {
+                throw new BadCredentialsException("Unsupported signing key");
             }
-        } else if (!isTestEnv()) {
-            throw new IllegalStateException("CLERK_JWKS_URL is not configured");
+            Algorithm algorithm = Algorithm.RSA256((RSAPublicKey) jwk.getPublicKey(), null);
+            Verification verification = JWT.require(algorithm).withIssuer(issuer);
+            if (audience != null && !audience.isBlank()) {
+                verification.withAudience(audience.trim());
+            }
+            jwt = verification.build().verify(token);
+        } catch (JwkException e) {
+            throw new BadCredentialsException("Invalid JWT token", e);
+        }
+        if (authorizedParties != null && !authorizedParties.isBlank()) {
+            String azp = jwt.getClaim("azp").asString();
+            if (azp == null || Arrays.stream(authorizedParties.split(","))
+                    .map(String::trim).filter(party -> !party.isEmpty()).noneMatch(azp::equals)) {
+                throw new BadCredentialsException("Unauthorized JWT party");
+            }
         }
 
         String clerkUserId = jwt.getSubject();
@@ -186,7 +196,4 @@ public class ClerkJwtAuthenticationFilter extends OncePerRequestFilter {
         return new UsernamePasswordAuthenticationToken(clerkUserId, null, authorities);
     }
     
-    private boolean isTestEnv() {
-        return "https://test.clerk.dev".equals(issuer);
-    }
 }

@@ -26,6 +26,14 @@ public class PaymentController {
     }
 
     @Operation(summary = "Create Razorpay order for booking")
+    @PostMapping("/webhook")
+    public ResponseEntity<Void> webhook(@RequestBody String rawBody,
+            @RequestHeader("X-Razorpay-Signature") String signature) {
+        paymentService.acceptWebhook(rawBody, signature);
+        return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "Create Razorpay order for booking")
     @PostMapping("/create-order")
     public ResponseEntity<OrderResponse> createOrder(@Valid @RequestBody CreateOrderRequest request) {
         return ResponseEntity.ok(paymentService.createOrder(request));

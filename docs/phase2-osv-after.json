@@ -1,0 +1,20 @@
+{
+  "scanner": "CineX OSV API client v1 (Python stdlib)",
+  "date": "2026-12-12T03:59:03.019052+00:00",
+  "packages": 189,
+  "findings": [
+    {
+      "package": "org.springframework:spring-web:6.2.19",
+      "id": "GHSA-549f-4rpc-3rw9"
+    },
+    {
+      "package": "org.springframework:spring-webmvc:6.2.19",
+      "id": "GHSA-j9f9-w8pj-32f8"
+    },
+    {
+      "package": "org.springframework:spring-webmvc:6.2.19",
+      "id": "GHSA-pc63-qcmh-9cmg"
+    }
+  ],
+  "errors": []
+}

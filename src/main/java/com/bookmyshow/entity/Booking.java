@@ -28,6 +28,7 @@ public class Booking {
     private String bookingStatus; // PENDING_PAYMENT, BOOKED, FAILED, CANCELLED
     private String paymentStatus; // PENDING, SUCCESS, FAILED
     private String paymentId;     // Razorpay payment_id
+    @Column(unique = true)
     private String orderId;       // Razorpay order_id
     private String currency = "INR";
     private String signature;     // Razorpay signature upon verification

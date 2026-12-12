@@ -43,6 +43,12 @@ class AbandonedCheckoutServiceTest {
     @Autowired
     private PaymentService paymentService;
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private RazorpayVerificationGateway verificationGateway;
+
+    @Autowired private jakarta.persistence.EntityManager entityManager;
+    @Autowired private SeatLockService seatLockService;
+
     private Booking booking;
 
     @BeforeEach
@@ -153,7 +159,9 @@ class AbandonedCheckoutServiceTest {
     }
 
     @Test
-    void paymentService_verifyInvalidSignature_marksAbandonedFailed() {
+    void paymentService_verifyInvalidSignature_doesNotMutateAbandonedCheckout() {
+        booking.setOrderId("order_bad");
+        bookingRepository.saveAndFlush(booking);
         abandonedCheckoutService.trackCheckoutStarted(booking);
 
         PaymentVerifyRequest request = new PaymentVerifyRequest(
@@ -167,8 +175,9 @@ class AbandonedCheckoutServiceTest {
         assertThrows(PaymentFailedException.class, () -> paymentService.verifyPayment(request));
 
         AbandonedCheckout record = abandonedCheckoutService.findByBookingId(booking.getId()).orElseThrow();
-        assertEquals(AbandonedCheckoutStatus.PAYMENT_FAILED, record.getStatus());
-        assertNotNull(record.getEligibleForRecoveryAt());
+        assertEquals(AbandonedCheckoutStatus.CHECKOUT_STARTED, record.getStatus());
+        assertNull(record.getEligibleForRecoveryAt());
+        assertEquals("PENDING_PAYMENT", booking.getBookingStatus());
     }
 
     @Test
@@ -176,7 +185,20 @@ class AbandonedCheckoutServiceTest {
         abandonedCheckoutService.trackCheckoutStarted(booking);
 
         String orderId = "order_ok_1";
+        var show = new com.bookmyshow.entity.Show();
+        entityManager.persist(show);
+        var seat = new com.bookmyshow.entity.Seat();
+        entityManager.persist(seat);
+        booking.setShow(show); booking.setOrderId(orderId);
+        bookingRepository.saveAndFlush(booking);
+        var bookingSeat = new com.bookmyshow.entity.BookingSeat();
+        bookingSeat.setBooking(booking); bookingSeat.setSeat(seat); bookingSeat.setStatus("PENDING");
+        entityManager.persist(bookingSeat); entityManager.flush();
+        assertTrue(seatLockService.holdSeats(show.getId(), List.of(seat.getId()), "clerk_abandon_1", "payment-integration-test"));
         String paymentId = "pay_ok_1";
+        org.mockito.Mockito.when(verificationGateway.fetchPayment(paymentId)).thenReturn(new org.json.JSONObject()
+                .put("id", paymentId).put("order_id", orderId).put("currency", "INR")
+                .put("amount", 75000).put("status", "captured").put("captured", true));
         String secret = "test-secret-value";
         String signature = hmac(orderId + "|" + paymentId, secret);
 
@@ -191,7 +213,7 @@ class AbandonedCheckoutServiceTest {
     }
 
     @Test
-    void paymentService_createOrder_doesNotInventFakeRazorpayOrder() {
+    void paymentService_createOrder_withoutVerifiedHoldFailsClosed() {
         abandonedCheckoutService.trackCheckoutStarted(booking);
 
         assertThrows(PaymentFailedException.class,

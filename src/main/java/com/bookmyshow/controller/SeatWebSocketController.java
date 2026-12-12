@@ -12,7 +12,10 @@ import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.access.AccessDeniedException;
+import java.security.Principal;
 
 import java.util.List;
 
@@ -27,23 +30,17 @@ public class SeatWebSocketController {
     @Autowired
     private SeatLockService seatLockService;
 
-    @Autowired
-    private com.bookmyshow.service.AdminAuthService adminAuthService;
-
-    @Value("${cinex.security.allow-test-auth-bypass:false}")
-    private boolean allowTestAuthBypass;
-
     /**
      * STOMP message handler for seat selection/deselection over WebSocket.
      * Destination: /app/shows/select-seat
      */
     @MessageMapping("/shows/select-seat")
-    public void handleSeatSelection(@Payload SeatSelectRequestDto request, SimpMessageHeaderAccessor headerAccessor) {
+    public void handleSeatSelection(@Payload SeatSelectRequestDto request, SimpMessageHeaderAccessor headerAccessor, Principal principal) {
         String sessionId = headerAccessor != null ? headerAccessor.getSessionId() : "REST_OR_TEST";
         log.info("Received STOMP seat action [{}] from user [{}] (session: [{}]) for show {} seats {}",
                 request.getAction(), request.getUserId(), sessionId, request.getShowId(), request.getSeatIds());
 
-        String lockUserId = resolveLockUserId(request);
+        String lockUserId = resolveLockUserId(principal);
         if ("SELECT".equalsIgnoreCase(request.getAction())) {
             boolean locked = seatLockService.holdSeats(request.getShowId(), request.getSeatIds(), lockUserId, sessionId);
             log.info("STOMP seat lock completed show={} seats={} principalPresent=true result={}",
@@ -62,8 +59,8 @@ public class SeatWebSocketController {
     @PostMapping("/api/shows/{showId}/seats/lock")
     @Operation(summary = "Lock seats temporarily via REST API")
     public ResponseEntity<Boolean> lockSeatsRest(@PathVariable Long showId, @RequestBody SeatSelectRequestDto request,
-                                                  @RequestHeader(value = "X-Seat-Lock-Session", required = false) String sessionId) {
-        String lockUserId = resolveLockUserId(request);
+                                                  @RequestHeader(value = "X-Seat-Lock-Session", required = false) String sessionId, Principal principal) {
+        String lockUserId = resolveLockUserId(principal);
         boolean success = seatLockService.holdSeats(showId, request.getSeatIds(), lockUserId, sessionId);
         log.info("REST seat lock completed show={} seats={} principalPresent=true result={}", showId, request.getSeatIds(), success);
         if (success) {
@@ -80,22 +77,18 @@ public class SeatWebSocketController {
     @DeleteMapping("/api/shows/{showId}/seats/lock")
     @Operation(summary = "Release temporarily locked seats via REST API")
     public ResponseEntity<Void> unlockSeatsRest(@PathVariable Long showId, @RequestBody SeatSelectRequestDto request,
-                                                 @RequestHeader(value = "X-Seat-Lock-Session", required = false) String sessionId) {
-        seatLockService.releaseSeats(showId, request.getSeatIds(), resolveLockUserId(request), sessionId);
+                                                 @RequestHeader(value = "X-Seat-Lock-Session", required = false) String sessionId, Principal principal) {
+        seatLockService.releaseSeats(showId, request.getSeatIds(), resolveLockUserId(principal), sessionId);
         return ResponseEntity.ok().build();
     }
 
-    private String resolveLockUserId(SeatSelectRequestDto request) {
-        try {
-            return adminAuthService.getAuthenticatedClerkUserId();
-        } catch (SecurityException ex) {
-            // Only H2/controller tests may exercise the legacy no-token path. Runtime lock ownership
-            // always comes from the verified Clerk principal, never from the JSON request body.
-            if (allowTestAuthBypass && request.getUserId() != null && !request.getUserId().isBlank()) {
-                return request.getUserId();
-            }
-            throw ex;
+    private String resolveLockUserId(Principal principal) {
+        if (!(principal instanceof Authentication authentication) || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken
+                || authentication.getName() == null || authentication.getName().isBlank()) {
+            throw new AccessDeniedException("Authentication is required for seat ownership");
         }
+        return authentication.getName();
     }
 
     /**

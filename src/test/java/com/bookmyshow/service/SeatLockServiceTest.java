@@ -36,6 +36,17 @@ public class SeatLockServiceTest {
     }
 
     @Test
+    void recordsBoundedLockOutcomeMetricsWithoutCustomerIdentifiers() {
+        var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        ReflectionTestUtils.setField(seatLockService, "meterRegistry", registry);
+        assertTrue(seatLockService.holdSeats(999L, List.of(1L), "first-user", "first-session"));
+        assertFalse(seatLockService.holdSeats(999L, List.of(1L), "second-user", "second-session"));
+        assertEquals(1.0, registry.get("cinex.seat.lock.requests").tag("outcome", "held").counter().count());
+        assertEquals(1.0, registry.get("cinex.seat.lock.requests").tag("outcome", "conflict").counter().count());
+        registry.getMeters().forEach(meter -> assertEquals(1, meter.getId().getTags().size()));
+    }
+
+    @Test
     @DisplayName("Should hold available seats and broadcast HELD status")
     void testHoldSeatsSuccess() {
         boolean result = seatLockService.holdSeats(101L, List.of(1L, 2L), "user-A", "session-1");
