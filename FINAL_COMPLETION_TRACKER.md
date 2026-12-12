@@ -4,6 +4,8 @@
 
 Phase 2 is based on the verified Phase 1 branches. Backend branch: `phase2-security-observability`. Frontend branch: `phase2-frontend-security`, pushed at `cbdc925`. No merge to main, production deployment, real payment or production data changes occurred. The original homepage edits in the original frontend main worktree remain unstaged and were excluded.
 
+Backend implementation commit `895e118e2f78f83df85b1c36bc909f984f6cf278` was pushed successfully. Frontend implementation commit `cbdc925` was pushed successfully. Local implementation/test/build gates pass; release/security clearance remains conditional on the explicit limitations below. This evidence update follows the implementation commit.
+
 | Acceptance area | Evidence / status |
 |---|---|
 | Authentication | Signature bypass removed; RSA signatures, exp/nbf, issuer, audience/azp, JWKS cache/rotation/rate limits are covered by real signed fixtures. Final suite result pending below. |
