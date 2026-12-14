@@ -19,7 +19,7 @@
 | Gateway tests | Pass | 13 tests cover routing, query/header forwarding, webhook/public access, JWT claims/roles, forged identity headers, CORS, rate limiting, timeout normalization, unavailable upstream, response compatibility and WebSocket STOMP-frame echo. |
 | PostgreSQL/Redis native local run | Pass, isolated | Existing PostgreSQL 18.1 and Memurai on localhost; isolated `cinex_phase2_test` only. Flyway validated V1–V7 and applied V7. Monolith and gateway health endpoints both returned UP. |
 | Frontend API compatibility | Pass, contract-level | Existing frontend source was not changed. `GET /api/cities` returned 200 through direct monolith and gateway with identical content type and exact identical 7,617-byte JSON body. No full browser checkout/payment workflow was performed. |
-| CI YAML/build workflow | Configured; remote run pending | Workflow is branch-scoped and has no deploy job. Trivy action is pinned to verified tag `v0.36.0`. Push is required to obtain GitHub Actions evidence. |
+| CI YAML/build workflow | Maven passed; security gate correctly blocked | GitHub Actions run `49236557104` (commit `916d43420d404dc4732f03be205225d4cae66471`): Maven reactor/build job passed; Trivy job exited 1 on the two Spring CVEs listed below. This is an expected security gate, not a clean CI result. No deploy job. |
 | Dependency/secret/misconfiguration scan | Completed; dependency findings require remediation review | Trivy v0.77.0 official Windows binary; SHA-256 verified against official release checksum. Scan found two distinct Spring Framework advisories (four manifest instances), no secrets or misconfiguration findings. Trivy assigns CRITICAL; Spring's advisories classify them MEDIUM and LOW, respectively. See applicability notes below. |
 | Production | Not performed | No production deployment or production data access. |
 
@@ -43,6 +43,13 @@ Trivy v0.77.0 fs scan (vuln, secret, misconfig; HIGH/CRITICAL):
 4 reported dependency instances representing 2 distinct CVEs; no secrets or
 misconfigurations. Trivy rates both CRITICAL; Spring vendor ratings are MEDIUM
 and LOW. No clean-scan claim. Report/cache are local ignored files under .tools/.
+
+GitHub Actions run 49236557104:
+Maven reactor and regression tests: success.
+Trivy source/Maven scan: exit 1 for 2 distinct CRITICAL-rated Spring CVEs;
+the root and monolith manifests each report the same two dependencies.
+Earlier CI attempts exposed and fixed the missing executable bit (`bash ./mvnw`)
+and a Maven Central 429 caused by the scanner's empty local dependency cache.
 ```
 
 ## Security findings carried forward
@@ -56,4 +63,4 @@ The vulnerable framework version remains in the dependency graph, so the scan is
 
 ## Release boundary
 
-Phase 2 does not extract catalog, booking, payment, wallet or notification business logic. The frontend remains unchanged. No deployment or production routing was changed. A branch commit is not a production release. The local test database emitted a Flyway compatibility warning because PostgreSQL 18 is newer than Flyway's then-tested PostgreSQL 17 range; all migrations completed successfully in the isolated database. Local Prometheus scraping with an authorized Clerk token was not verified because production Clerk credentials are intentionally unavailable.
+Phase 2 does not extract catalog, booking, payment, wallet or notification business logic. The frontend remains unchanged. No deployment or production routing was changed. A branch commit is not a production release. The local test database emitted a Flyway compatibility warning because PostgreSQL 18 is newer than Flyway's then-tested PostgreSQL 17 range; all migrations completed successfully in the isolated database. Local Prometheus scraping with an authorized Clerk token was not verified because production Clerk credentials are intentionally unavailable. The CI security job is intentionally red while the dependency findings remain; do not treat this branch as release-cleared.

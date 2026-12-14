@@ -46,10 +46,10 @@ This tracker records repository evidence and phase status. A directory or succes
 - Gateway uses Boot 4.1.3 / Spring Cloud 2025.1.5; monolith stays independently pinned at Boot 3.5.16 to preserve regression behavior. The monolith's known framework advisory/support issue remains an explicit release gate.
 - Gateway defaults to port 8090 and forwards REST/WebSocket traffic to monolith 8081. It does not route to business placeholders.
 - Removed fake prototype business endpoints; no production DB or payment provider used.
-- Final local build: 8/8 modules successful; 357 tests (344 monolith, 13 gateway), no failures/errors/skips.
+- Final local build: 8/8 modules successful; 357 tests (344 monolith, 13 gateway), no failures/errors/skips. GitHub Actions Maven job also passed on run `49236557104`.
 - Local integration: Postgres 18.1 + Memurai, isolated `cinex_phase2_test`; Flyway V1–V7 validated/applied; gateway and monolith health UP; `/api/cities` body identical through gateway vs direct backend.
-- Trivy v0.77.0 found `CVE-2026-47884` and `CVE-2026-47890` in Spring Web MVC 6.2.19 (critical, duplicate manifest references). Keep as a release blocker until a separate framework upgrade is verified.
-- No frontend files changed, no production deployment, no live payment flow, and no service extraction performed. Commit SHA and GitHub Actions result are recorded after branch push.
+- Trivy v0.77.0 found `CVE-2026-47884` and `CVE-2026-47890` in Spring Web MVC 6.2.19 (four manifest instances, two distinct findings). GitHub Actions security job correctly exits 1; no clean security status. See Phase 2 validation for vendor severity and applicability analysis.
+- No frontend files changed, no production deployment, no live payment flow, and no service extraction performed. Commits are pushed on `microservices-migration`; latest SHA is recorded by Git after this documentation update.
 
 ## Change log
 
