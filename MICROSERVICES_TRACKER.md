@@ -58,3 +58,11 @@ This tracker records repository evidence and phase status. A directory or succes
 | 2026-12-14 | Phase 1 architecture proposal approved; Phase 2 Maven/gateway implementation in progress. |
 | 2026-12-14 | Phase 2 gateway foundation, module reconciliation and local regression evidence completed; critical framework advisories remain open. |
 | 2026-12-14 | Phase 3 isolated Catalog service, reconciled local snapshot, native PostgreSQL/Redis tests, and opt-in theatre discovery gateway switch implemented. No production cutover. |
+
+## Phase 3A implementation record — TMDB HTTP 401 discrepancy
+
+- On `microservices-migration` starting at `4923d8f`, reproduced unauthenticated Catalog `GET /api/tmdb/now_playing` over HTTP as 401 with an empty body while health was UP.
+- TRACE proved the public request was authorized and reached the controller. Missing TMDB key produced 503; the internal servlet `ERROR` dispatch to `/error` was denied by the catch-all rule and masked the 503 as 401.
+- Security now permits only `DispatcherType.ERROR` dispatches. Direct `/error` requests remain unauthorized, and protected route rules are unchanged.
+- Embedded-server HTTP regression verifies TMDB no-key returns 503 and direct `/error` returns 401. Catalog Maven suite: 16 passed, no failures/errors/skips. Repackaged service health UP; live HTTP statuses after fix are TMDB 503 and `/error` 401.
+- This focused fix does not accept Phase 3 or clear vulnerability, provider, Gateway, and other migration gates.

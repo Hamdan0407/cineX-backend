@@ -42,3 +42,14 @@ Date: 2026-12-14. Branch: `microservices-migration`. Starting commit: `e73280aca
 
 Phase 3 is **not accepted**. Keep the Catalog route switch off by default and do not proceed to Phase 4 until these gates are reviewed and resolved.
 
+
+## Phase 3A — TMDB HTTP 401 discrepancy (verified)
+
+Starting revision: `4923d8f` on `microservices-migration`. Scope was limited to this discrepancy; no live TMDB credential or provider call was used.
+
+- Reproduced an unauthenticated real HTTP GET to `http://127.0.0.1:8083/api/tmdb/now_playing` with Catalog health `UP`, isolated PostgreSQL `cinex_catalog_phase3`, and TMDB key intentionally unset: **401**, empty body, `WWW-Authenticate: Bearer resource_metadata="http://127.0.0.1:8083/.well-known/oauth-protected-resource"`.
+- Spring Security TRACE showed the public GET was authorized and entered `TmdbController`. The absent key correctly caused a 503. The servlet `ERROR` redispatch to `/error` then hit `anyRequest().denyAll()`, and the resource-server entry point replaced the original 503 with the empty 401. This was an error-dispatch authorization bug, not TMDB authentication or rejection of the public GET.
+- Fix: permit only servlet `ERROR` dispatches before URL rules. A direct client request to `/error` remains denied; protected endpoint rules and method policies are unchanged.
+- Added embedded-Tomcat HTTP regression coverage: the no-key TMDB GET returns 503, while direct GET `/error` returns 401.
+- Verification: `mvn -B -ntp -pl catalog-service -am test` passed **16 tests, 0 failures, 0 errors, 0 skipped**, including 3 security integration tests. The freshly packaged service restarted on port 8083; health returned `UP`, TMDB returned **503** with JSON (`status:503`, `error:"Service Unavailable"`), and direct `/error` returned **401**. No provider credentials were configured or printed.
+- Vulnerability scanning, other provider work, Gateway verification, and remaining Phase 3 tasks were outside this Phase 3A task and are not represented as completed here.
