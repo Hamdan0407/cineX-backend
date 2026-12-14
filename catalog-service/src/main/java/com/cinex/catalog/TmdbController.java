@@ -22,6 +22,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import com.cinex.catalog.legacy.config.TmdbProperties;
 import com.cinex.catalog.legacy.config.ExternalApiRestClientFactory;
+import com.cinex.catalog.legacy.config.ExternalApiRetry;
 import com.cinex.catalog.legacy.service.TmdbMovieDetailsService;
 import com.cinex.catalog.legacy.service.TmdbNowPlayingService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -38,13 +39,12 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class TmdbController {
 
-    private static final int MAX_RETRIES = 2;
-
     private final TmdbProperties tmdbProperties;
     private final TmdbNowPlayingService tmdbNowPlayingService;
     private final TmdbMovieDetailsService tmdbMovieDetailsService;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final ExternalApiRestClientFactory externalApiRestClientFactory;
+    private final ExternalApiRetry externalApiRetry;
 
     @Cacheable(value = "tmdbNowPlaying", key = "'all'")
     @GetMapping(value = "/now_playing", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -132,7 +132,7 @@ public class TmdbController {
                     "embedUrl", "https://www.youtube-nocookie.com/embed/" + key + "?autoplay=1&rel=0"
             );
         } catch (Exception e) {
-            log.warn("Failed to fetch TMDB videos for tmdbId={}: {}", tmdbId, e.getMessage());
+            log.warn("TMDB videos for tmdbId={} unavailable ({})", tmdbId, e.getClass().getSimpleName());
             return Map.of("tmdbId", tmdbId, "videoKey", "", "type", "", "embedUrl", "");
         }
     }
@@ -202,34 +202,15 @@ public class TmdbController {
         String tag = category + "[" + lang + "]";
         List<JsonNode> results = new ArrayList<>();
 
-        for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-            try {
-                log.debug("TMDB [{}] attempt {}", tag, attempt);
-                String body = externalApiRestClientFactory.create().get()
-                        .uri(url)
-                        .retrieve()
-                        .body(String.class);
-                JsonNode root = objectMapper.readTree(body);
-                if (root.has("results") && root.get("results").isArray()) {
-                    root.get("results").forEach(results::add);
-                }
-                if (!results.isEmpty()) {
-                    return results;
-                }
-            } catch (RestClientException ex) {
-                log.warn("TMDB [{}] attempt {} failed ({})", tag, attempt, ex.getClass().getSimpleName());
-                if (attempt < MAX_RETRIES) {
-                    try {
-                        Thread.sleep(300L * attempt);
-                    } catch (InterruptedException interruptedException) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
-                }
-            } catch (Exception ex) {
-                log.error("TMDB [{}] parse error: {}", tag, ex.getMessage());
-                break;
-            }
+        try {
+            String body = externalApiRetry.execute("TMDB", () -> externalApiRestClientFactory.create().get()
+                    .uri(url).retrieve().body(String.class));
+            JsonNode root = body == null || body.isBlank() ? null : objectMapper.readTree(body);
+            if (root != null && root.path("results").isArray()) root.path("results").forEach(results::add);
+        } catch (RestClientException ex) {
+            log.warn("TMDB [{}] unavailable ({})", tag, ExternalApiRetry.failureCategory(ex));
+        } catch (Exception ex) {
+            log.warn("TMDB [{}] response could not be decoded ({})", tag, ex.getClass().getSimpleName());
         }
 
         log.warn("TMDB [{}] returned empty after retries", tag);

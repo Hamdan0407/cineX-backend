@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import com.cinex.catalog.legacy.config.ExternalApiRestClientFactory;
+import com.cinex.catalog.legacy.config.ExternalApiRetry;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +42,8 @@ public class GooglePlacesClient {
                 .failureRateThreshold(failureRateThreshold)
                 .waitDurationInOpenState(openStateWait)
                 .permittedNumberOfCallsInHalfOpenState(1)
+                .recordException(ExternalApiRetry::isRetryable)
+                .ignoreException(ExternalApiRetry::isIgnoredForCircuitBreaker)
                 .build();
         this.circuitBreaker = circuitBreakerRegistry.circuitBreaker("googlePlacesDiscovery", breakerConfig);
     }
@@ -52,6 +55,8 @@ public class GooglePlacesClient {
             return circuitBreaker.executeSupplier(() -> fetchMovieTheatres(city, pageSize, pageToken));
         } catch (RuntimeException failure) {
             // Discovery is optional: degrade without synthesizing theatre data.
+            org.slf4j.LoggerFactory.getLogger(GooglePlacesClient.class).warn(
+                    "Google Places discovery degraded ({})", ExternalApiRetry.failureCategory(failure));
             return List.of();
         }
     }

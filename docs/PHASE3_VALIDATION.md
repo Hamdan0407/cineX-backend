@@ -53,3 +53,17 @@ Starting revision: `4923d8f` on `microservices-migration`. Scope was limited to 
 - Added embedded-Tomcat HTTP regression coverage: the no-key TMDB GET returns 503, while direct GET `/error` returns 401.
 - Verification: `mvn -B -ntp -pl catalog-service -am test` passed **16 tests, 0 failures, 0 errors, 0 skipped**, including 3 security integration tests. The freshly packaged service restarted on port 8083; health returned `UP`, TMDB returned **503** with JSON (`status:503`, `error:"Service Unavailable"`), and direct `/error` returned **401**. No provider credentials were configured or printed.
 - Vulnerability scanning, other provider work, Gateway verification, and remaining Phase 3 tasks were outside this Phase 3A task and are not represented as completed here.
+
+## Phase 3A.2 — external provider resilience (locally verified)
+
+Starting revision: `539fccb` on `microservices-migration`. No live provider credentials, external API calls, production data, additional infrastructure, or deployment were used.
+
+- Centralized bounded GET retry handling in `ExternalApiRetry`: default two attempts (configuration capped at three), retry only on HTTP 429/5xx and connection/read failures, with configurable backoff. Authentication/client errors and malformed responses are not retried. Google Places search and Apify actor execution use POST; neither is retried to avoid duplicate metered requests or actor runs.
+- Added configurable provider base URLs for TMDB, MovieGlu, and Apify so their actual HTTP clients can be exercised against local stubs. Production host defaults are unchanged.
+- Circuit breakers are shared through the existing Resilience4j registry for TMDB discovery/details, MovieGlu, Google Places, and Apify. Only transient upstream errors affect breaker statistics; bad credentials and malformed payloads do not poison availability measurements. Half-open recovery probes are covered.
+- Provider fallback contracts remain non-authoritative: TMDB returns no provider movies (the existing controller reports unavailable), MovieGlu returns its established `UNCONFIGURED`/`AUTH_REJECTED`/`QUOTA_EXCEEDED`/`UNAVAILABLE` states, Google Places returns an empty discovery list, and Apify returns its established status JSON. No show schedules or bookable inventory are synthesized.
+- Logs report provider name, HTTP status or exception category only. Provider bodies, request URLs, API keys, authorization headers, and tokens are not logged. Apify actor POSTs are never retried; failed requests refund the reserved listing budget when Redis is available, and lock cleanup errors do not hide the provider fallback.
+- Controlled local HTTP-stub coverage: success; missing credentials/no request; invalid credentials/401; 429; 500; 503; connect/read timeout; malformed/empty payload; bounded GET attempt counts; breaker open, short-circuit, and recovery; and safe fallback/credential redaction. Apify Redis/cache collaborators are isolated mocks; the provider calls themselves use real local HTTP.
+- Regression command: `mvn -B -ntp -pl api-gateway,catalog-service -am test` — **37 tests passed** across Gateway (14) and Catalog (23); zero failures, errors, or skips. Catalog tests used local PostgreSQL for the existing integration suite. `git diff --check` passed.
+
+**External release gate:** live TMDB, MovieGlu, Google Places, and Apify credentials/authorized account behavior were not available or exercised. Controlled stubs do not establish live provider quota, account, or policy approval.

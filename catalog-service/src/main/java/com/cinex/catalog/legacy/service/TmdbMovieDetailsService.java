@@ -1,6 +1,9 @@
 package com.cinex.catalog.legacy.service;
 
 import com.cinex.catalog.legacy.config.TmdbProperties;
+import com.cinex.catalog.legacy.config.ExternalApiRetry;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -25,14 +28,17 @@ public class TmdbMovieDetailsService {
     private final ObjectMapper objectMapper;
     private final TmdbNowPlayingService tmdbNowPlayingService;
     private final RestClient restClient;
+    private final CircuitBreaker circuitBreaker;
 
     public TmdbMovieDetailsService(TmdbProperties tmdbProperties, ObjectMapper objectMapper,
                                    TmdbNowPlayingService tmdbNowPlayingService,
-                                   com.cinex.catalog.legacy.config.ExternalApiRestClientFactory clientFactory) {
+                                   com.cinex.catalog.legacy.config.ExternalApiRestClientFactory clientFactory,
+                                   CircuitBreakerRegistry circuitBreakerRegistry) {
         this.tmdbProperties = tmdbProperties;
         this.objectMapper = objectMapper;
         this.tmdbNowPlayingService = tmdbNowPlayingService;
         this.restClient = clientFactory.create();
+        this.circuitBreaker = circuitBreakerRegistry.circuitBreaker("catalogTmdbNowPlaying");
     }
 
     public Optional<JsonNode> fetchMovieDetails(long tmdbId) {
@@ -49,25 +55,19 @@ public class TmdbMovieDetailsService {
 
         for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
             try {
-                String body = restClient.get()
-                        .uri(url)
-                        .retrieve()
-                        .onStatus(status -> status.isError(), (request, response) -> {
-                            throw new IllegalStateException("TMDB details HTTP " + response.getStatusCode());
-                        })
-                        .body(String.class);
+                String body = circuitBreaker.executeSupplier(() -> restClient.get().uri(url).retrieve().body(String.class));
                 JsonNode node = objectMapper.readTree(body);
                 if (node != null && node.has("id") && node.get("id").asLong() == tmdbId) {
                     return Optional.of(node);
                 }
                 return Optional.empty();
             } catch (RestClientException ex) {
-                log.warn("TMDB details id {} attempt {} failed ({})", tmdbId, attempt, ex.getClass().getSimpleName());
-                if (attempt < MAX_RETRIES) {
+                log.warn("TMDB details id {} attempt {} failed ({})", tmdbId, attempt, ExternalApiRetry.failureCategory(ex));
+                if (attempt < MAX_RETRIES && ExternalApiRetry.isRetryable(ex)) {
                     sleepQuietly(300L * attempt);
-                }
+                } else break;
             } catch (Exception ex) {
-                log.warn("Failed to fetch TMDB movie details for id {}: {}", tmdbId, ex.getMessage());
+                log.warn("TMDB movie details for id {} could not be fetched ({})", tmdbId, ex.getClass().getSimpleName());
                 break;
             }
         }
@@ -88,25 +88,19 @@ public class TmdbMovieDetailsService {
 
         for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
             try {
-                String body = restClient.get()
-                        .uri(url)
-                        .retrieve()
-                        .onStatus(status -> status.isError(), (request, response) -> {
-                            throw new IllegalStateException("TMDB credits HTTP " + response.getStatusCode());
-                        })
-                        .body(String.class);
+                String body = circuitBreaker.executeSupplier(() -> restClient.get().uri(url).retrieve().body(String.class));
                 JsonNode node = objectMapper.readTree(body);
                 if (node != null && (node.has("cast") || node.has("crew"))) {
                     return Optional.of(node);
                 }
                 return Optional.empty();
             } catch (RestClientException ex) {
-                log.warn("TMDB credits id {} attempt {} failed ({})", tmdbId, attempt, ex.getClass().getSimpleName());
-                if (attempt < MAX_RETRIES) {
+                log.warn("TMDB credits id {} attempt {} failed ({})", tmdbId, attempt, ExternalApiRetry.failureCategory(ex));
+                if (attempt < MAX_RETRIES && ExternalApiRetry.isRetryable(ex)) {
                     sleepQuietly(300L * attempt);
-                }
+                } else break;
             } catch (Exception ex) {
-                log.warn("Failed to fetch TMDB credits for id {}: {}", tmdbId, ex.getMessage());
+                log.warn("TMDB credits for id {} could not be fetched ({})", tmdbId, ex.getClass().getSimpleName());
                 break;
             }
         }
@@ -140,13 +134,7 @@ public class TmdbMovieDetailsService {
 
         for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
             try {
-                String body = restClient.get()
-                        .uri(url)
-                        .retrieve()
-                        .onStatus(status -> status.isError(), (request, response) -> {
-                            throw new IllegalStateException("TMDB " + endpoint + " HTTP " + response.getStatusCode());
-                        })
-                        .body(String.class);
+                String body = circuitBreaker.executeSupplier(() -> restClient.get().uri(url).retrieve().body(String.class));
                 JsonNode root = objectMapper.readTree(body);
                 if (root == null || !root.has("results") || !root.get("results").isArray()) {
                     return Collections.emptyList();
@@ -155,12 +143,12 @@ public class TmdbMovieDetailsService {
                 root.get("results").forEach(results::add);
                 return results.size() <= limit ? results : results.subList(0, limit);
             } catch (RestClientException ex) {
-                log.warn("TMDB {} id {} attempt {} failed ({})", endpoint, tmdbId, attempt, ex.getClass().getSimpleName());
-                if (attempt < MAX_RETRIES) {
+                log.warn("TMDB {} id {} attempt {} failed ({})", endpoint, tmdbId, attempt, ExternalApiRetry.failureCategory(ex));
+                if (attempt < MAX_RETRIES && ExternalApiRetry.isRetryable(ex)) {
                     sleepQuietly(300L * attempt);
-                }
+                } else break;
             } catch (Exception ex) {
-                log.warn("Failed to fetch TMDB {} for id {}: {}", endpoint, tmdbId, ex.getMessage());
+                log.warn("TMDB {} for id {} could not be fetched ({})", endpoint, tmdbId, ex.getClass().getSimpleName());
                 break;
             }
         }

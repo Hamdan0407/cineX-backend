@@ -66,3 +66,12 @@ This tracker records repository evidence and phase status. A directory or succes
 - Security now permits only `DispatcherType.ERROR` dispatches. Direct `/error` requests remain unauthorized, and protected route rules are unchanged.
 - Embedded-server HTTP regression verifies TMDB no-key returns 503 and direct `/error` returns 401. Catalog Maven suite: 16 passed, no failures/errors/skips. Repackaged service health UP; live HTTP statuses after fix are TMDB 503 and `/error` 401.
 - This focused fix does not accept Phase 3 or clear vulnerability, provider, Gateway, and other migration gates.
+
+## Phase 3A.2 implementation record — external provider resilience
+
+- Implemented bounded transient retries for idempotent TMDB and MovieGlu GET requests (two attempts by default, configurable up to three; only 429/5xx/network timeout failures). No retries for metered Google Places search POSTs or Apify actor-run POSTs.
+- Reused the shared Resilience4j registry for provider circuit breakers; only transient upstream failures affect breaker state. Added local-testable base URL configuration for TMDB, MovieGlu and Apify while retaining the production defaults.
+- Controlled local HTTP stubs cover provider success, missing/invalid credentials, 401/429/500/503, connection/read timeout, malformed/empty payload, bounded attempts, safe fallback, credential-safe logs, and circuit open/short-circuit/recovery. Google Places and TMDB/MovieGlu/Apify breaker recovery are exercised. Apify Redis/cache collaborators are isolated test mocks.
+- Apify failed calls return its established unavailable response, refund reserved listing budget when possible, and best-effort release the distributed lock without masking the fallback. No generated showtimes/inventory were introduced.
+- Verification: `mvn -B -ntp -pl api-gateway,catalog-service -am test` passed 37 tests (14 Gateway, 23 Catalog), 0 failures/errors/skips; `git diff --check` passed.
+- Live provider credentials, account/quota behavior, and policy-authorized live calls remain an external release gate. This implementation does not accept Phase 3 or proceed to Phase 3B.

@@ -3,6 +3,9 @@ package com.cinex.catalog.legacy.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -13,13 +16,18 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import com.cinex.catalog.legacy.config.ExternalApiRestClientFactory;
+import com.cinex.catalog.legacy.config.ExternalApiRetry;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.time.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component
 public class ApifyBookmyshowClient {
+    private static final Logger log = LoggerFactory.getLogger(ApifyBookmyshowClient.class);
     private final RestClient client;
     private final ObjectMapper mapper;
     private final String token;
@@ -27,27 +35,41 @@ public class ApifyBookmyshowClient {
     private final StringRedisTemplate redis;
     private final CacheManager cacheManager;
     private final long monthlyMaxListings;
+    private final CircuitBreaker circuitBreaker;
 
     public ApifyBookmyshowClient(ObjectMapper mapper,
                                  ExternalApiRestClientFactory clientFactory,
                                  @Value("${apify.api-token:}") String token,
                                  @Value("${apify.bookmyshow-actor:silentflow~bookmyshow-scraper}") String actor,
+                                 @Value("${apify.base-url:https://api.apify.com/v2}") String baseUrl,
                                  StringRedisTemplate redis,
                                  CacheManager cacheManager,
-                                 @Value("${apify.monthly-max-listings:3300}") long monthlyMaxListings) {
-        this.client = clientFactory.create().mutate().baseUrl("https://api.apify.com/v2").build();
+                                 @Value("${apify.monthly-max-listings:3300}") long monthlyMaxListings,
+                                 CircuitBreakerRegistry circuitBreakerRegistry,
+                                 @Value("${cinex.external-api.apify.open-state-wait:5s}") Duration openStateWait) {
+        this.client = clientFactory.create().mutate().baseUrl(baseUrl).build();
         this.mapper = mapper;
         this.token = token;
         this.actor = actor;
         this.redis = redis;
         this.cacheManager = cacheManager;
         this.monthlyMaxListings = monthlyMaxListings;
+        CircuitBreakerConfig breakerConfig = CircuitBreakerConfig.custom()
+                .slidingWindowSize(10).minimumNumberOfCalls(5).failureRateThreshold(50)
+                .waitDurationInOpenState(openStateWait).permittedNumberOfCallsInHalfOpenState(1)
+                .recordException(ExternalApiRetry::isRetryable)
+                .ignoreException(ExternalApiRetry::isIgnoredForCircuitBreaker).build();
+        this.circuitBreaker = circuitBreakerRegistry.circuitBreaker("catalogApifyBookmyshow", breakerConfig);
     }
 
     @RateLimiter(name = "apifyBookmyshow")
     public String fetchMoviesJson(String city, int showtimeDays, int maxItems) {
         if (token.isBlank()) return mapper.createObjectNode().put("state", "UNCONFIGURED").toString();
-        try { return fetchConfigured(city,showtimeDays,maxItems); } catch(RuntimeException failure) { return mapper.createObjectNode().put("state","UNAVAILABLE").put("message","Provider discovery is temporarily unavailable.").toString(); }
+        try { return circuitBreaker.executeSupplier(() -> fetchConfigured(city,showtimeDays,maxItems)); }
+        catch(RuntimeException failure) {
+            log.warn("Apify discovery degraded ({})", ExternalApiRetry.failureCategory(failure));
+            return mapper.createObjectNode().put("state","UNAVAILABLE").put("message","Provider discovery is temporarily unavailable.").toString();
+        }
     }
     private String fetchConfigured(String city,int showtimeDays,int maxItems) {
         int requested = Math.min(Math.max(maxItems, 1), 50);
@@ -65,10 +87,12 @@ public class ApifyBookmyshowClient {
             }
             throw new RestClientException("Another Apify request is already in progress for this city");
         }
+        boolean budgetReserved = false;
         try {
             cached = cached(cacheKey);
             if (cached != null) return cached;
             if (!reserveMonthlyBudget(requested)) return mapper.createObjectNode().put("state", "MONTHLY_CAP_REACHED").put("message", "Apify monthly listing budget reached.").toString();
+            budgetReserved = true;
         var input = Map.of("cities", List.of(city), "categories", List.of("movies"),
                 "maxItems", requested, "includeDetails", true,
                 "showtimeDays", Math.min(Math.max(showtimeDays, 0), 7));
@@ -76,14 +100,35 @@ public class ApifyBookmyshowClient {
                     .header("Authorization", "Bearer " + token)
                     .contentType(MediaType.APPLICATION_JSON).body(mapper.writeValueAsString(input))
                     .retrieve().body(String.class);
-            mapper.readTree(response);
+            JsonNode dataset = mapper.readTree(response);
+            if (dataset == null || !dataset.isArray()) throw new IllegalArgumentException("Apify response must be a JSON array");
+            budgetReserved = false;
             cache().put(cacheKey, response);
             return response;
-        } catch (Exception ex) { throw new RestClientException("Apify BookMyShow request failed", ex); }
+        } catch (RestClientException ex) {
+            refundBudgetIfNeeded(budgetReserved, requested);
+            throw ex;
+        } catch (Exception ex) {
+            refundBudgetIfNeeded(budgetReserved, requested);
+            throw new RestClientException("Apify BookMyShow request failed", ex);
+        }
         finally {
-            redis.execute(new DefaultRedisScript<>(
-                    "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
-                    Long.class), java.util.List.of(lockKey), lockToken);
+            try {
+                redis.execute(new DefaultRedisScript<>(
+                        "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+                        Long.class), java.util.List.of(lockKey), lockToken);
+            } catch (RuntimeException releaseFailure) {
+                log.warn("Apify discovery lock cleanup failed ({})", releaseFailure.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private void refundBudgetIfNeeded(boolean reserved, int requested) {
+        if (!reserved) return;
+        try {
+            redis.opsForValue().increment("cinex:catalog:apify:budget:" + java.time.YearMonth.now(), -requested);
+        } catch (RuntimeException refundFailure) {
+            log.warn("Apify discovery budget refund failed ({})", refundFailure.getClass().getSimpleName());
         }
     }
 
