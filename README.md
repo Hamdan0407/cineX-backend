@@ -31,3 +31,15 @@ A ready-to-run k6 script is included at `load-tests/seat-lock-load.js`:
 ```bash
 k6 run -e BASE_URL=http://localhost:8080 load-tests/seat-lock-load.js
 ```
+
+## Microservices migration proposal
+
+The backend is currently a monolith. The incremental migration proposal and audit are documented here; service extraction has not started and requires architecture approval.
+
+- [Architecture proposal](MICROSERVICES_ARCHITECTURE.md)
+- [Migration plan](MIGRATION_PLAN.md)
+- [Implementation tracker](MICROSERVICES_TRACKER.md)
+- [Service communication and event contracts](SERVICE_COMMUNICATION.md)
+- [Database ownership and migration](DATABASE_ARCHITECTURE.md)
+- [Deployment guide and cost estimate](DEPLOYMENT_GUIDE.md)
+- [Service boundary dependency map](SERVICE_BOUNDARY_DEPENDENCIES.md)
