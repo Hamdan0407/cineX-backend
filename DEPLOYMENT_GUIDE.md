@@ -1,6 +1,6 @@
 # CineX Microservices Deployment Guide (Proposal)
 
-**No infrastructure was provisioned as part of Phase 1.** This is a deployment topology proposal for existing Render hosting and local development; validate with service owners before implementation.
+**No infrastructure was provisioned in Phase 1 or Phase 2.** This is a deployment topology proposal for existing Render hosting and local development; validate with service owners before implementation.
 
 ## Topology
 

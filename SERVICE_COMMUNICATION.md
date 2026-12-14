@@ -1,5 +1,7 @@
 # Service Communication and Event Contracts
 
+Phase 2 exposes a gateway but leaves business services unextracted. The service/event flows below describe target contracts and are not implemented in this phase; Gateway → monolith forwarding is the current integration.
+
 ## Rules
 
 - Use synchronous HTTP/OpenFeign only when the caller needs an immediate result. Keep calls bounded by connect/read deadlines and circuit breakers. Retry only safe/idempotent operations; do not retry a payment charge or booking mutation without a persisted idempotency key.

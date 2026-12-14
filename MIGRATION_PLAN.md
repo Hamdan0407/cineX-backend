@@ -1,6 +1,6 @@
 # CineX Incremental Migration Plan
 
-**Status:** Proposed. Phase 1 documentation is complete; later phases require architecture approval.
+**Status:** Phase 1 architecture approved. Phase 2 foundation/gateway work is in progress; later service extraction phases require Phase 2 acceptance and authorization.
 
 ## Principles and release gates
 
@@ -17,7 +17,7 @@
 | Phase | Scope | Exit criteria |
 |---|---|---|
 | 1. Architecture audit and plan | Inspect all branches/changes and prototypes; document current state, boundaries, data ownership, ports, API/event patterns, sequence diagrams, risks, costs and rollout. Preserve monolith baseline. | Six architecture documents reviewed and approved. No service extraction. |
-| 2. Monorepo foundation and gateway | Create root Maven aggregator and module conventions; align supported Boot/Cloud versions; add gateway, Clerk token validation, route config, trace propagation, rate limits and compatibility fallback to monolith. Establish CI and local run scripts. | Full monolith regression remains green; gateway integration tests prove all existing paths/WebSocket routes forward; security tests reject invalid/forged identity; rollback path verified. |
+| 2. Monorepo foundation and gateway | **In progress.** Root Maven reactor, module conventions, compatible gateway Boot/Cloud versions, Clerk token validation, routes, trace propagation, rate limits, monolith fallback, CI and local scripts. | Full monolith regression remains green; gateway integration tests prove route/security/WebSocket behavior; rollback path verified. Evidence is tracked in `docs/PHASE2_VALIDATION.md`. |
 | 3. Catalog extraction | Extract movie/theatre/show/search as one catalog boundary first; retain provider adapters and existing API response compatibility. Start with read paths; migrate provider synchronization/admin writes only after parity. | Contract/parity tests against monolith; provider timeout/quota tests; no fabricated showtimes; data reconciliation and rollback evidence; only approved catalog routes cut over. |
 | 4. Customer and booking/inventory | Keep Clerk identity external; add persisted customer profile only if required. Extract authoritative inventory, Redis holds, booking, ticket metadata and booking reads as one transactional owner. | PostgreSQL uniqueness/concurrency tests prove no double booking; Redis ownership/expiry/failure tests; idempotency persists across restart/instances; E2E booking with mock payment; data reconciliation. |
 | 5. Payment/wallet and notifications | Extract payment + wallet ledger (and coupons initially) with Razorpay adapter; implement booking/payment saga, outbox/inbox and idempotent notifications. | Razorpay test-mode signatures/webhooks/replay tests; duplicate and late-event tests; refund compensation; no duplicate confirmation/charge; notification retries/DLQ. |

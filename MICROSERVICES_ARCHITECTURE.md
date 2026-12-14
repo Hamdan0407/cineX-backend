@@ -1,6 +1,6 @@
 # CineX Microservices Architecture Proposal
 
-**Status:** Phase 1 proposal for review. No service extraction is authorized or performed by this document.
+**Status:** Phase 1 architecture approved. Phase 2 foundation and gateway are in progress; no business service has been extracted.
 
 ## Executive summary
 
@@ -48,20 +48,20 @@ No dedicated `user-auth`, `search`, `wallet`, or `ticket` service is recommended
 
 ```text
 cineX-backend/
-├── pom.xml                    # Maven aggregator after Phase 2 approval
-├── api-gateway/
-├── catalog-service/           # movie + theatre + show + search initially
-├── booking-service/           # inventory + holds + bookings + tickets
-├── payment-wallet-service/    # payments + wallet ledger + coupons initially
-├── notification-service/
-├── common-contracts/          # versioned event/API schemas only; no shared entities
-├── monolith/                  # current app retained during strangler migration
+├── pom.xml                    # Maven reactor, Java 17, BOM/plugin management
+├── monolith/                  # preserved, standalone Boot 3.5.16 application
+├── api-gateway/               # Boot 4.1.3 + Cloud 2025.1.5
+├── catalog-service/           # non-executable placeholder until Phase 3
+├── booking-service/           # non-executable placeholder until Phase 4
+├── payment-wallet-service/    # non-executable placeholder until Phase 5
+├── notification-service/      # non-executable placeholder until Phase 5
+├── common-contracts/          # transport records only, no JPA entities
 ├── docs/
 ├── scripts/
 └── infrastructure/            # deploy manifests/config examples, no secrets
 ```
 
-The existing `microservices/` subtree is a prototype, not a parent Maven build. Phase 2 must reconcile it into the approved structure without deleting the working monolith or moving production traffic prematurely.
+The former `microservices/` subtree was reconciled into top-level modules. Its hard-coded catalog, in-memory booking, synthetic payment, and log-only notification endpoints were removed; these modules are deliberately non-executable placeholders. The monolith remains available under `monolith/`. All current frontend API and WebSocket routes still target the monolith through the Gateway.
 
 ## Repository prototype audit
 
@@ -73,7 +73,7 @@ Current prototype folders: `api-gateway`, `catalog-service`, `booking-service`, 
 - Payment returns a random synthetic order ID and does not call Razorpay, persist state, validate signatures, or authenticate.
 - Notification logs a payload and returns `ACCEPTED`; it does not send or persist a notification.
 - The prototype services use Spring Boot 3.4.5 while the monolith uses 3.5.16. Gateway imports Spring Cloud 2024.0.1, which is aligned with Boot 3.4.x; Spring Cloud 2025.0.x is the compatible release train for Boot 3.5.x. Before Phase 2 selects versions, choose a currently supported service release and test the exact patch versions together. The compatibility table currently marks 2024.0.x end-of-life. [Spring Cloud compatibility table](https://spring.io/projects/spring-cloud/)
-- These prototype folders do not yet provide Clerk/JWT authorization, persistent service-owned storage, provider-backed catalog data, Redis holds, real payment processing, or integration/contract tests.
+- The reserved service modules do not yet provide Clerk/JWT authorization, persistent service-owned storage, provider-backed catalog data, Redis holds, real payment processing, or extracted-service integration/contract tests.
 
 ## Traffic and migration shape
 
@@ -111,6 +111,6 @@ flowchart LR
 | Spring version drift | Build/runtime incompatibility or unsupported dependencies | Align Boot and Cloud through official compatibility matrix and run all module builds/tests in CI. |
 | More services increase cost and on-call burden | Free-tier sleep, memory pressure, more failure modes | Extract incrementally, measure resource needs, combine cohesive domains; maintain rollback to monolith. |
 
-## Phase 1 acceptance state
+## Current migration state
 
-Architecture and migration documentation only. Existing monolith source and prototype source are unchanged. Continue only after the owner approves this architecture. Phase gates and implementation tracking are in [MIGRATION_PLAN.md](MIGRATION_PLAN.md) and [MICROSERVICES_TRACKER.md](MICROSERVICES_TRACKER.md).
+Phase 1 architecture was approved. Phase 2 introduces the Maven reactor, versioned common contracts, and secured Gateway, while all business traffic remains monolith-backed. See [docs/GATEWAY_CONFIGURATION.md](docs/GATEWAY_CONFIGURATION.md), [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md), and [docs/PHASE2_VALIDATION.md](docs/PHASE2_VALIDATION.md). Do not start Phase 3 before Phase 2 evidence is complete and the owner authorizes it.

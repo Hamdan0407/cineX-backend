@@ -6,8 +6,9 @@ Spring Boot 3 (Java 17) REST & WebSocket backend for **CineX** (`cinextickets.in
 
 ```mermaid
 flowchart LR
-    Client["React + Vite Client (Vercel)"] -->|HTTPS / REST| API["Spring Boot API (Render)"]
-    Client <-->|STOMP / WebSocket| API
+    Client["React + Vite Client (Vercel)"] -->|HTTPS / REST| Gateway["API Gateway :8090"]
+    Client <-->|STOMP / WebSocket| Gateway
+    Gateway -->|Phase 2 route /api/** and /ws/**| API["Preserved Monolith :8081"]
     API -->|RateLimitFilter| API
     API -->|Lua Atomic Seat Locks + Cache| Redis["Redis"]
     API -->|Pessimistic + @Version Locking| DB["PostgreSQL"]
@@ -29,7 +30,7 @@ flowchart LR
 A ready-to-run k6 script is included at `load-tests/seat-lock-load.js`:
 
 ```bash
-k6 run -e BASE_URL=http://localhost:8080 load-tests/seat-lock-load.js
+k6 run -e BASE_URL=http://localhost:8081 load-tests/seat-lock-load.js
 ```
 
 ## Microservices migration proposal

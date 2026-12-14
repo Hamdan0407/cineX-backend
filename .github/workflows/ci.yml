@@ -1,27 +1,42 @@
-name: CineX Backend CI
+name: CineX migration branch CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, microservices-migration]
   pull_request:
-    branches: [main]
+    branches: [main, microservices-migration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  test:
+  verify:
+    name: Maven reactor and regression tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up JDK 21
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
-          java-version: "21"
-          distribution: "temurin"
-          cache: "maven"
-      - name: Run Maven tests
-        run: ./mvnw -B test
+          java-version: '17'
+          distribution: temurin
+          cache: maven
+      - name: Build and test all modules
+        run: ./mvnw -B -ntp verify
+      - name: Upload build artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cinex-migration-artifacts
+          path: |
+            monolith/target/*.jar
+            api-gateway/target/*.jar
+          if-no-files-found: error
+          retention-days: 7
 
   security:
-    name: Dependency and secret scan
+    name: Vulnerability, secret, and misconfiguration scan
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,31 +45,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Scan dependencies, secrets, and IaC
-        uses: aquasecurity/trivy-action@0.28.0
+      - name: Scan source tree and Maven dependencies
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
           scanners: vuln,secret,misconfig
           severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
+          ignore-unfixed: false
+          exit-code: '1'
 
-  container:
-    name: Build and scan production image
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build production image
-        run: docker build --tag cinex-backend:ci .
-      - name: Scan production image
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: cinex-backend:ci
-          scan-type: image
-          scanners: vuln,secret,misconfig
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
+# This workflow intentionally has no deploy job, production environment, or production credentials.

@@ -1,0 +1,64 @@
+server:
+  port: ${GATEWAY_PORT:8090}
+  shutdown: graceful
+  max-http-request-header-size: 16KB
+
+spring:
+  application:
+    name: cinex-api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
+            response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:20s}
+          routes:
+            # Phase 2 routes all frontend API traffic to the preserved monolith.
+            # No route targets the non-production service placeholders.
+            - id: monolith-websocket
+              uri: ${MONOLITH_WS_URI:ws://localhost:8081}
+              predicates:
+                - Path=/ws/**
+            - id: monolith-api
+              uri: ${MONOLITH_HTTP_URI:http://localhost:8081}
+              predicates:
+                - Path=/api/**,/swagger-ui/**,/v3/api-docs/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,gateway
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+    prometheus:
+      access: unrestricted
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        spring.cloud.gateway.requests: true
+  tracing:
+    sampling:
+      probability: ${OTEL_SAMPLING_PROBABILITY:0.1}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+
+cinex:
+  gateway:
+    rate-limit:
+      enabled: ${GATEWAY_RATE_LIMIT_ENABLED:true}
+      requests-per-minute: ${GATEWAY_RATE_LIMIT_PER_MINUTE:120}
+      max-clients: ${GATEWAY_RATE_LIMIT_MAX_CLIENTS:10000}
+    security:
+      allowed-origins: ${CINEX_SECURITY_ALLOWED_ORIGINS:http://localhost:5173,https://cinextickets.in,https://www.cinextickets.in}
+      authorized-parties: ${CLERK_AUTHORIZED_PARTIES:http://localhost:5173,https://cinextickets.in,https://www.cinextickets.in}
+      issuer: ${CLERK_ISSUER:}
+      jwks-url: ${CLERK_JWKS_URL:}
+      audience: ${CLERK_AUDIENCE:}

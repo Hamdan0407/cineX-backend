@@ -6,13 +6,13 @@ This tracker records repository evidence and phase status. A directory or succes
 
 | Area | Observed state | Status / next gate |
 |---|---|---|
-| Monolith | Root Maven build is one Spring Boot application; controllers, services, entities and Flyway migrations are under `src/`. Stable baseline is commit `a57c375`. | Preserved on `monolith-stable`; keep serving until replacements pass gates. |
-| Migration branch | `microservices-migration` created from baseline `a57c375`. | Phase 1 documentation branch. |
-| Gateway prototype | Spring Cloud Gateway on 8090; routes prototypes; fallback defaults to 8080, while monolith default is 8081. | Prototype only; fix route target and add security/contract tests in Phase 2. |
-| Catalog prototype | Hard-coded five cities and sample experiences. | Demo only; no production routing. |
-| Booking prototype | Process-local `ConcurrentHashMap` idempotency and generated booking ID. | Unsafe for real bookings; replace with persistence and real lock/integrity behavior in Phase 4. |
-| Payment prototype | Generates synthetic order ID. | No Razorpay/database/signature/replay behavior; never route real payment traffic here. |
-| Notification prototype | Logs payload and returns accepted. | No durable send/retry; replace after event delivery design. |
+| Monolith | Preserved application now under `monolith/`; stable baseline is commit `a57c375`. It independently retains Boot 3.5.16. | `monolith-stable` branch remains unchanged; keep serving until replacements pass gates. |
+| Migration branch | `microservices-migration` started from `a57c375`; Phase 1 docs commit `3778158`. | Current implementation branch. |
+| Gateway | Reactive Gateway on 8090 routes all existing API/docs/WebSocket paths to monolith 8081. | Local routing/security tests pass; no customer routes target placeholders. |
+| Catalog module | Top-level `catalog-service`, non-executable Maven placeholder; fake cities/demo experiences removed. | Extraction waits for Phase 3. |
+| Booking module | Top-level `booking-service`, non-executable Maven placeholder; fake in-memory idempotency endpoint removed. | Monolith owns bookings and locks until Phase 4. |
+| Payment-wallet module | Top-level `payment-wallet-service`, non-executable placeholder; synthetic order endpoint removed. | Real Razorpay remains monolith-owned until Phase 5. |
+| Notification module | Top-level `notification-service`, non-executable placeholder; log-only endpoint removed. | Extraction waits for durable events in Phase 5. |
 | User/profile | Clerk is current identity provider; no extracted service. | Do not create auth service. Profile service is conditional/later. |
 | Database | Monolith uses one PostgreSQL schema and shared JPA model; Flyway V1–V7 on stable baseline. | No service-owned database exists yet. |
 | Redis | Monolith uses Redis TTL seat locks; cache paths are separate. | Keep booking locks authoritative; never cache booking confirmation. |
@@ -24,8 +24,8 @@ This tracker records repository evidence and phase status. A directory or succes
 
 | Phase | Status | Evidence required |
 |---|---|---|
-| 1 — Architecture audit and migration proposal | **Complete on this branch; awaiting owner review/approval** | Six docs in repository; diff and whitespace validation; no service extraction. |
-| 2 — Multi-module foundation and gateway | Not started | Maven aggregator, supported aligned versions, gateway auth/routing tests, monolith regression. |
+| 1 — Architecture audit and migration proposal | **Complete and approved** | Architecture docs committed in `3778158`. |
+| 2 — Multi-module foundation and gateway | **Implemented and locally verified; security gate remains** | `docs/PHASE2_VALIDATION.md`: 8-module Maven verify, 357 passing tests, live gateway-to-monolith parity check, isolated PostgreSQL/Redis run. Trivy identified two critical Spring Framework advisories. |
 | 3 — Catalog | Not started | API parity, provider policy/failure tests, data reconciliation, route rollback. |
 | 4 — Customer/booking/inventory | Not started | Persistent idempotency, concurrency and lock failure evidence; booking E2E. |
 | 5 — Payment/wallet/notifications | Not started | Razorpay test-mode, webhook/replay/idempotency, saga compensation, outbox/DLQ tests. |
@@ -37,12 +37,23 @@ This tracker records repository evidence and phase status. A directory or succes
 - Baseline inspected: `a57c375` (`Record Phase 2 verification and release limitations`).
 - `monolith-stable` points to `a57c375` and is pushed to the existing `cineX-backend` GitHub repository.
 - `microservices-migration` was created from the same baseline and is isolated from the uncommitted Phase 3 backend checkout and frontend redesign checkout.
-- Existing prototype folders were inspected and are explicitly classified above as non-production scaffolding.
-- Documentation-only scope; no compile/test claims are made for this phase.
-- Final validation to record after docs are committed: `git diff --check`; status clean after push; commit SHA and remote branch.
+- Existing prototype folders were inspected and classified as non-production scaffolding before Phase 2 removed unsafe demo controllers.
+- Documentation-only scope; no compile/test claims were made for Phase 1.
+
+## Phase 2 implementation record
+
+- Root Maven reactor has modules for `common-contracts`, `monolith`, `api-gateway`, and four non-executable reserved service modules.
+- Gateway uses Boot 4.1.3 / Spring Cloud 2025.1.5; monolith stays independently pinned at Boot 3.5.16 to preserve regression behavior. The monolith's known framework advisory/support issue remains an explicit release gate.
+- Gateway defaults to port 8090 and forwards REST/WebSocket traffic to monolith 8081. It does not route to business placeholders.
+- Removed fake prototype business endpoints; no production DB or payment provider used.
+- Final local build: 8/8 modules successful; 357 tests (344 monolith, 13 gateway), no failures/errors/skips.
+- Local integration: Postgres 18.1 + Memurai, isolated `cinex_phase2_test`; Flyway V1–V7 validated/applied; gateway and monolith health UP; `/api/cities` body identical through gateway vs direct backend.
+- Trivy v0.77.0 found `CVE-2026-47884` and `CVE-2026-47890` in Spring Web MVC 6.2.19 (critical, duplicate manifest references). Keep as a release blocker until a separate framework upgrade is verified.
+- No frontend files changed, no production deployment, no live payment flow, and no service extraction performed. Commit SHA and GitHub Actions result are recorded after branch push.
 
 ## Change log
 
 | Date | Change |
 |---|---|
-| 2026-12-14 | Phase 1 architecture/migration documentation added; no extraction code changed. |
+| 2026-12-14 | Phase 1 architecture proposal approved; Phase 2 Maven/gateway implementation in progress. |
+| 2026-12-14 | Phase 2 gateway foundation, module reconciliation and local regression evidence completed; critical framework advisories remain open. |
