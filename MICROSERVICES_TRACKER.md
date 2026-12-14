@@ -9,12 +9,12 @@ This tracker records repository evidence and phase status. A directory or succes
 | Monolith | Preserved application now under `monolith/`; stable baseline is commit `a57c375`. It independently retains Boot 3.5.16. | `monolith-stable` branch remains unchanged; keep serving until replacements pass gates. |
 | Migration branch | `microservices-migration` started from `a57c375`; Phase 1 docs commit `3778158`. | Current implementation branch. |
 | Gateway | Reactive Gateway on 8090 routes all existing API/docs/WebSocket paths to monolith 8081. | Local routing/security tests pass; no customer routes target placeholders. |
-| Catalog module | Top-level `catalog-service`, non-executable Maven placeholder; fake cities/demo experiences removed. | Extraction waits for Phase 3. |
+| Catalog module | Executable Spring Boot service on 8083 with isolated PostgreSQL read model, Flyway V1, seven database discovery endpoints and copied provider read clients. | Phase 3 in progress; full contract parity and provider cutover unverified. |
 | Booking module | Top-level `booking-service`, non-executable Maven placeholder; fake in-memory idempotency endpoint removed. | Monolith owns bookings and locks until Phase 4. |
 | Payment-wallet module | Top-level `payment-wallet-service`, non-executable placeholder; synthetic order endpoint removed. | Real Razorpay remains monolith-owned until Phase 5. |
 | Notification module | Top-level `notification-service`, non-executable placeholder; log-only endpoint removed. | Extraction waits for durable events in Phase 5. |
 | User/profile | Clerk is current identity provider; no extracted service. | Do not create auth service. Profile service is conditional/later. |
-| Database | Monolith uses one PostgreSQL schema and shared JPA model; Flyway V1–V7 on stable baseline. | No service-owned database exists yet. |
+| Database | Monolith remains single writer. Isolated `cinex_catalog_phase3` read model has Flyway V1 and four migrated tables. | Snapshot migration is manual; continuous reconciliation/cutover is not implemented. |
 | Redis | Monolith uses Redis TTL seat locks; cache paths are separate. | Keep booking locks authoritative; never cache booking confirmation. |
 | Messaging | Spring AMQP dependency and limited use; RabbitMQ is not yet the general domain-event backbone. | Outbox/inbox and DLQ design required before asynchronous cutover. |
 | Search | Optional OpenSearch with PostgreSQL fallback/outbox. | Keep behind Catalog boundary initially. |
@@ -26,7 +26,7 @@ This tracker records repository evidence and phase status. A directory or succes
 |---|---|---|
 | 1 — Architecture audit and migration proposal | **Complete and approved** | Architecture docs committed in `3778158`. |
 | 2 — Multi-module foundation and gateway | **Implemented and locally verified; security gate remains** | `docs/PHASE2_VALIDATION.md`: 8-module Maven verify, 357 passing tests, live gateway-to-monolith parity check, isolated PostgreSQL/Redis run. Trivy identified two critical Spring Framework advisories. |
-| 3 — Catalog | Not started | API parity, provider policy/failure tests, data reconciliation, route rollback. |
+| 3 — Catalog | **In progress, not accepted** | 206/62/128/4,200 row migration reconciled; native service and scoped gateway route work. Full API parity, continuous sync, OpenSearch and provider policies remain gates. |
 | 4 — Customer/booking/inventory | Not started | Persistent idempotency, concurrency and lock failure evidence; booking E2E. |
 | 5 — Payment/wallet/notifications | Not started | Razorpay test-mode, webhook/replay/idempotency, saga compensation, outbox/DLQ tests. |
 | 6 — Resilience/security/observability | Not started | Fault injection, security scan, verified metrics/traces/alerts and runbooks. |
@@ -57,3 +57,4 @@ This tracker records repository evidence and phase status. A directory or succes
 |---|---|
 | 2026-12-14 | Phase 1 architecture proposal approved; Phase 2 Maven/gateway implementation in progress. |
 | 2026-12-14 | Phase 2 gateway foundation, module reconciliation and local regression evidence completed; critical framework advisories remain open. |
+| 2026-12-14 | Phase 3 isolated Catalog service, reconciled local snapshot, native PostgreSQL/Redis tests, and opt-in theatre discovery gateway switch implemented. No production cutover. |

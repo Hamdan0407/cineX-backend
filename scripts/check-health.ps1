@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string[]]$BaseUrls = @('http://localhost:8081','http://localhost:8090'))
+param([string[]]$BaseUrls = @('http://localhost:8081','http://localhost:8090','http://localhost:8083'))
 
 $ErrorActionPreference = 'Stop'
 foreach ($baseUrl in $BaseUrls) {

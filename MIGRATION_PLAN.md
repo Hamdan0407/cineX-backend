@@ -1,6 +1,6 @@
 # CineX Incremental Migration Plan
 
-**Status:** Phase 1 architecture approved. Phase 2 foundation/gateway work is in progress; later service extraction phases require Phase 2 acceptance and authorization.
+**Status (2026-12-14):** Phase 1 and Phase 2 are complete. Phase 3 Catalog extraction is in progress on `microservices-migration` and is not yet accepted. See `docs/PHASE3_VALIDATION.md` for measured evidence and gates. Keep Gateway routes disabled by default and the monolith as sole writer. Do not proceed to Phase 4 until Phase 3 review and approval.
 
 ## Principles and release gates
 

@@ -1,0 +1,7 @@
+# Catalog gateway route ownership
+
+The gateway stays on the monolith unless `CATALOG_READS_ENABLED=true`. With the switch on, GET reads for `/api/theatres/**`, `/api/movies/**`, `/api/search/**`, `/api/tmdb/**`, `/api/movieglu/**`, and `/api/external/bookmyshow/**` use `CATALOG_HTTP_URI` (default `http://localhost:8083`). Restart the gateway with the switch false to roll back. Routes have no retry or automatic reroute filter. All POST/PUT/PATCH/DELETE requests, shows, seats, bookings, wallet and payment stay on the monolith. Contract checks cover movie list/detail/by-TMDB/search and theatre list/city/detail reads; provider live payload parity is not verified without the authorized provider credentials.
+
+This limited switch does not establish complete Catalog API parity. Direct Catalog currently supports database-backed movie reads/search and theatre reads, but paginated APIs, provider-backed HTTP controllers, show discovery, combined search and all response parity checks remain incomplete. The legacy provider clients are compiled in the Catalog module, but are not advertised as complete migrated API integrations.
+
+Never use a catalog response or a cache entry to confirm seat availability. Booking must continue to use monolith show/seat IDs and its authoritative database/Redis lock validation. Read-model IDs are preserved in migration. No write endpoint exists in Catalog; monolith remains the writer.

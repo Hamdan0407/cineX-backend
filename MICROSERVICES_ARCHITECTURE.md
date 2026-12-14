@@ -113,4 +113,4 @@ flowchart LR
 
 ## Current migration state
 
-Phase 1 architecture was approved. Phase 2 introduces the Maven reactor, versioned common contracts, and secured Gateway, while all business traffic remains monolith-backed. See [docs/GATEWAY_CONFIGURATION.md](docs/GATEWAY_CONFIGURATION.md), [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md), and [docs/PHASE2_VALIDATION.md](docs/PHASE2_VALIDATION.md). Do not start Phase 3 before Phase 2 evidence is complete and the owner authorizes it.
+Phase 1 architecture and Phase 2 foundation are complete. Phase 3 is in progress: Catalog now runs as a read-only PostgreSQL-backed service, with opt-in, read-only Gateway routes and the monolith retained as the default and sole writer. See [docs/CATALOG_SERVICE.md](docs/CATALOG_SERVICE.md) and [docs/PHASE3_VALIDATION.md](docs/PHASE3_VALIDATION.md). Provider live parity, full OpenSearch runtime, and catalog administration remain Phase 3 gates; no production cutover is authorized.

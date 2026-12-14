@@ -1,5 +1,9 @@
 # Database Ownership and Migration Strategy
 
+## Current Phase 3 state — 2026-12-14
+
+The monolith remains the only catalog writer. Catalog Service reads an isolated local PostgreSQL database (`cinex_catalog_phase3`) populated by the documented snapshot script. This is an isolated development/test migration, not production ownership transfer. Its SELECT-only runtime role and separate migration owner are tested; the legacy monolith still owns booking, seat-lock and payment state. See `docs/CATALOG_DATA_MIGRATION.md` and `docs/PHASE3_VALIDATION.md`.
+
 ## Target ownership
 
 Use separate PostgreSQL databases per service in production where practical. For local development, separate logical databases or isolated schemas within the already-running PostgreSQL instance are acceptable, as requested, provided each service has a distinct database principal and cannot write to another owner's objects. Each service owns its Flyway migration history and schema. No cross-service JPA relationships, repositories, joins or foreign keys.

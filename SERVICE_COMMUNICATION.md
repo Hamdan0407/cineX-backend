@@ -1,6 +1,6 @@
 # Service Communication and Event Contracts
 
-Phase 2 exposes a gateway but leaves business services unextracted. The service/event flows below describe target contracts and are not implemented in this phase; Gateway → monolith forwarding is the current integration.
+Phase 3 adds an opt-in Catalog read service. The service/event flows below remain target contracts except for the routes documented in `docs/CATALOG_API_CONTRACTS.md`. Gateway catalog reads default off; when enabled, only GET catalog reads go to Catalog Service. All writes, show inventory, booking, seat locking and payments continue on the monolith. Rollback is a Gateway restart with `CATALOG_READS_ENABLED=false`. Catalog is a snapshot read model and can become stale; it is never authoritative for booking decisions.
 
 ## Rules
 

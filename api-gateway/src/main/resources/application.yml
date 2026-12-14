@@ -62,3 +62,6 @@ cinex:
       issuer: ${CLERK_ISSUER:}
       jwks-url: ${CLERK_JWKS_URL:}
       audience: ${CLERK_AUDIENCE:}
+    catalog:
+      reads-enabled: ${CATALOG_READS_ENABLED:false}
+      uri: ${CATALOG_HTTP_URI:http://localhost:8083}
